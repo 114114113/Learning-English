@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>單字學習庫 | Vocabulary Hub</title>
+  <!-- 引入 PDF.js 以便直接讀取並解析 GitHub 上的 PDF 檔案 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --glass-bg: rgba(15, 23, 42, 0.65);
+      --glass-border: rgba(255, 255, 255, 0.18);
+      --card-bg: rgba(255, 255, 255, 0.1);
+      --card-hover: rgba(255, 255, 255, 0.18);
+      --accent: #38bdf8;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      color: var(--text-main);
+      background-color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* 擬真背景輪播容器 */
+    .bg-slideshow {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+    }
+
+    .bg-slide {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0;
+      transform: scale(1.06);
+      transition: opacity 2.2s ease-in-out, transform 10s ease-out;
+    }
+
+    .bg-slide.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* 深色漸層遮罩，確保文字清晰可讀 */
+    .bg-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: radial-gradient(circle at top, rgba(15, 23, 42, 0.45), rgba(15, 23, 42, 0.85));
+      backdrop-filter: blur(4px);
+    }
+
+    /* 主容器 */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+    }
+
+    /* 頂部標題與控制列 */
+    header {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      border-radius: 20px;
+      padding: 1.8rem 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.2rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .title-group h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.35rem;
+    }
+
+    .title-group p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 0.65rem 1.15rem;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #7dd3fc;
+    }
+
+    /* 搜尋列 */
+    .search-bar {
+      width: 100%;
+      margin-bottom: 1.8rem;
+      position: relative;
+    }
+
+    .search-bar input {
+      width: 100%;
+      padding: 0.95rem 1.3rem;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-bar input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-bar input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* 單字卡片網格 (純單字，無例句) */
+    .vocab-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1.2rem;
+    }
+
+    .vocab-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      border-radius: 16px;
+      padding: 1.4rem 1.5rem;
+      transition: all 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    .vocab-card:hover {
+      background: rgba(30, 41, 59, 0.82);
+      border-color: rgba(56, 189, 248, 0.5);
+      transform: translateY(-3px);
+    }
+
+    .word-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .word-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #fff;
+      word-break: break-word;
+    }
+
+    .speak-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: var(--accent);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .speak-btn:hover {
+      background: rgba(56, 189, 248, 0.25);
+    }
+
+    .phonetic {
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-bottom: 0.8rem;
+      font-family: "Lucida Sans Unicode", sans-serif;
+    }
+
+    .meaning-row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .pos-tag {
+      font-size: 0.75rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .meaning-text {
+      font-size: 1.05rem;
+      color: #f1f5f9;
+      font-weight: 500;
+    }
+
+    /* PDF 內嵌檢視區塊 (可切換顯示) */
+    .pdf-viewer-section {
+      display: none;
+      margin-top: 2rem;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 1rem;
+      backdrop-filter: blur(14px);
+    }
+
+    .pdf-viewer-section.open {
+      display: block;
+    }
+
+    .pdf-viewer-section iframe {
+      width: 100%;
+      height: 75vh;
+      border: none;
+      border-radius: 12px;
+      background: #1e293b;
+    }
+
+    /* 狀態提示 */
+    .status-banner {
+      text-align: center;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #e0f2fe;
+      font-size: 0.9rem;
+    }
+
+    /* 右下角背景輪播控制器 */
+    .bg-controls {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      z-index: 10;
+    }
+
+    .bg-controls button {
+      background: none;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 0.2rem 0.4rem;
+      border-radius: 6px;
+    }
+
+    .bg-controls button:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 擬真高畫質背景輪播層 -->
+  <div class="bg-slideshow" id="bgSlideshow"></div>
+  <div class="bg-overlay"></div>
+
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>📖 單字記憶庫</h1>
+        <p id="subTitle">純單字快速複習 ・ 自動同步 GitHub PDF</p>
+      </div>
+
+      <div class="actions">
+        <button class="btn" onclick="togglePdfViewer()">📄 檢視原始 PDF</button>
+        <a class="btn btn-primary" id="downloadPdfBtn" href="./vocabulary.pdf" download>⬇️ 下載 PDF</a>
+        <label class="btn" style="cursor: pointer;">
+          📂 本機測試 PDF
+          <input type="file" id="localPdfInput" accept="application/pdf" hidden />
+        </label>
+      </div>
+    </header>
+
+    <div class="status-banner" id="statusBanner">
+      正在讀取 GitHub 上的 <strong>vocabulary.pdf</strong> ...
+    </div>
+
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="搜尋單字或中文意思..." oninput="filterWords()" />
+    </div>
+
+    <!-- 純單字卡片區域（無句子） -->
+    <div class="vocab-grid" id="vocabGrid"></div>
+
+    <!-- 內嵌 PDF 檢視器 -->
+    <div class="pdf-viewer-section" id="pdfViewerSection">
+      <iframe id="pdfIframe" src="./vocabulary.pdf"></iframe>
+    </div>
+  </div>
+
+  <!-- 背景切換控制列 -->
+  <div class="bg-controls">
+    <span id="bgSceneLabel">場景 1 / 7</span>
+    <button onclick="prevBg()" title="上一張背景">◀</button>
+    <button onclick="toggleBgPlay()" id="playPauseBtn" title="暫停/播放">⏸</button>
+    <button onclick="nextBg()" title="下一張背景">▶</button>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 多張擬真攝影背景設定 (7張高解析度寫實場景輪播)
+    // ==========================================
+    const realisticBackgrounds = [
+      {
+        name: "晨光木質書桌",
+        url: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=2000&q=85"
+      },
+      {
+        name: "雨後靜謐咖啡館",
+        url: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=2000&q=85"
+      },
+      {
+        name: "古典圖書館長廊",
+        url: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=2000&q=85"
+      },
+      {
+        name: "薄霧山林小屋",
+        url: "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?auto=format&fit=crop&w=2000&q=85"
+      },
+      {
+        name: "東京黃昏街景",
+        url: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=2000&q=85"
+      },
+      {
+        name: "海邊日落微風",
+        url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=85"
+      },
+      {
+        name: "深夜都市霓虹",
+        url: "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=2000&q=85"
+      }
+    ];
+
+    let currentBgIndex = 0;
+    let bgTimer = null;
+    let isBgPlaying = true;
+
+    function initBackgrounds() {
+      const container = document.getElementById("bgSlideshow");
+      realisticBackgrounds.forEach((bg, idx) => {
+        const div = document.createElement("div");
+        div.className = "bg-slide" + (idx === 0 ? " active" : "");
+        div.style.backgroundImage = `url('${bg.url}')`;
+        container.appendChild(div);
+      });
+      updateBgLabel();
+      startBgTimer();
+    }
+
+    function showBg(index) {
+      const slides = document.querySelectorAll(".bg-slide");
+      slides[currentBgIndex].classList.remove("active");
+      currentBgIndex = (index + realisticBackgrounds.length) % realisticBackgrounds.length;
+      slides[currentBgIndex].classList.add("active");
+      updateBgLabel();
+    }
+
+    function updateBgLabel() {
+      const bg = realisticBackgrounds[currentBgIndex];
+      document.getElementById("bgSceneLabel").textContent =
+        `${bg.name} (${currentBgIndex + 1}/${realisticBackgrounds.length})`;
+    }
+
+    function nextBg() {
+      showBg(currentBgIndex + 1);
+    }
+
+    function prevBg() {
+      showBg(currentBgIndex - 1);
+    }
+
+    function startBgTimer() {
+      stopBgTimer();
+      bgTimer = setInterval(nextBg, 7000); // 每 7 秒自動切換一張擬真背景
+    }
+
+    function stopBgTimer() {
+      if (bgTimer) clearInterval(bgTimer);
+    }
+
+    function toggleBgPlay() {
+      isBgPlaying = !isBgPlaying;
+      document.getElementById("playPauseBtn").textContent = isBgPlaying ? "⏸" : "▶";
+      if (isBgPlaying) startBgTimer();
+      else stopBgTimer();
+    }
+
+    // ==========================================
+    // 2. GitHub PDF 自動讀取與純單字解析 (無句子)
+    // ==========================================
+    const PDF_FILENAME = "./vocabulary.pdf"; // 上傳到 GitHub 同目錄的 PDF 檔名
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    // 預設範例單字（當 GitHub 上尚未上傳 vocabulary.pdf 時顯示）
+    let vocabularyList = [
+      { word: "authentic", phonetic: "/ɔːˈθentɪk/", pos: "adj.", meaning: "真實的；道地的" },
+      { word: "resilience", phonetic: "/rɪˈzɪliəns/", pos: "n.", meaning: "韌性；恢復力" },
+      { word: "contemplate", phonetic: "/ˈkɑːntəmpleɪt/", pos: "v.", meaning: "深思；凝視" },
+      { word: "serene", phonetic: "/səˈriːn/", pos: "adj.", meaning: "平靜的；安詳的" },
+      { word: "inevitable", phonetic: "/ɪnˈevɪtəbl/", pos: "adj.", meaning: "不可避免的" },
+      { word: "perspective", phonetic: "/pərˈspektɪv/", pos: "n.", meaning: "觀點；視角" }
+    ];
+
+    async function loadPdfFromUrl(url) {
+      const banner = document.getElementById("statusBanner");
+      try {
+        const loadingTask = pdfjsLib.getDocument(url);
+        const pdf = await loadingTask.promise;
+        let fullText = "";
+
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          const lines = groupTextItemsByLine(content.items);
+          fullText += lines.join("\n") + "\n";
+        }
+
+        const parsed = parseVocabularyText(fullText);
+        if (parsed.length > 0) {
+          vocabularyList = parsed;
+          banner.innerHTML = `✅ 已成功從 <strong>${url}</strong> 載入 <strong>${parsed.length}</strong> 個單字（已過濾例句）`;
+        } else {
+          banner.innerHTML = `📄 已偵測到 PDF，但未自動辨識出標準「英文 + 中文」格式，可點擊上方「檢視原始 PDF」直接閱讀。`;
+        }
+        renderWords(vocabularyList);
+      } catch (err) {
+        banner.innerHTML = `💡 尚未在 GitHub 同目錄找到 <strong>vocabulary.pdf</strong>（目前顯示預覽單字，上傳後重新整理即可自動同步）`;
+        renderWords(vocabularyList);
+      }
+    }
+
+    // 將 PDF 碎裂文字依 Y 座標還原成每一行
+    function groupTextItemsByLine(items) {
+      const rows = {};
+      items.forEach(item => {
+        const y = Math.round(item.transform[5] / 5) * 5;
+        if (!rows[y]) rows[y] = [];
+        rows[y].push({ x: item.transform[4], str: item.str });
+      });
+      return Object.keys(rows)
+        .sort((a, b) => b - a)
+        .map(y =>
+          rows[y]
+            .sort((a, b) => a.x - b.x)
+            .map(i => i.str)
+            .join(" ")
+            .trim()
+        )
+        .filter(Boolean);
+    }
+
+    // 解析每一行，只抓取「英文單字 + 詞性 + 中文意思」，自動忽略長句
+    function parseVocabularyText(text) {
+      const lines = text.split("\n");
+      const results = [];
+
+      // 匹配格式範例: "abandon (v.) 放棄" 或 "abandon /əˈbændən/ v. 放棄" 或 "abandon - 放棄"
+      const regex = /^([a-zA-Z\-']{2,30})\s*(?:(\/[^\/]+\/|\[[^\]]+\]))?\s*(?:[\(\[]?([a-z]{1,4}\.)[\)\]]?)?\s*[-–—:：]?\s*([\u4e00-\u9fa5；、，（）\w\s]{1,25})$/;
+
+      for (let line of lines) {
+        line = line.replace(/^\d+[\.\)]\s*/, "").trim();
+        // 排除過長的句子
+        if (line.split(" ").length > 8) continue;
+
+        const match = line.match(regex);
+        if (match && /[\u4e00-\u9fa5]/.test(match[4])) {
+          results.push({
+            word: match[1].trim(),
+            phonetic: match[2] ? match[2].trim() : "",
+            pos: match[3] ? match[3].trim() : "",
+            meaning: match[4].trim()
+          });
+        }
+      }
+      return results;
+    }
+
+    // 支援本機選擇 PDF 預覽測試
+    document.getElementById("localPdfInput").addEventListener("change", function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fileUrl = URL.createObjectURL(file);
+      document.getElementById("pdfIframe").src = fileUrl;
+      document.getElementById("downloadPdfBtn").href = fileUrl;
+      document.getElementById("downloadPdfBtn").download = file.name;
+      loadPdfFromUrl(fileUrl);
+    });
+
+    // ==========================================
+    // 3. 渲染單字卡片與發音功能
+    // ==========================================
+    function renderWords(list) {
+      const grid = document.getElementById("vocabGrid");
+      grid.innerHTML = "";
+
+      list.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "vocab-card";
+        card.innerHTML = `
+          <div>
+            <div class="word-header">
+              <div class="word-title">${escapeHtml(item.word)}</div>
+              <button class="speak-btn" onclick="speakWord('${escapeHtml(item.word)}')" title="聆聽發音">🔊</button>
+            </div>
+            ${item.phonetic ? `<div class="phonetic">${escapeHtml(item.phonetic)}</div>` : ""}
+          </div>
+          <div class="meaning-row">
+            ${item.pos ? `<span class="pos-tag">${escapeHtml(item.pos)}</span>` : ""}
+            <span class="meaning-text">${escapeHtml(item.meaning)}</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function filterWords() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const filtered = vocabularyList.filter(
+        item =>
+          item.word.toLowerCase().includes(q) ||
+          item.meaning.toLowerCase().includes(q)
+      );
+      renderWords(filtered);
+    }
+
+    function speakWord(word) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(word);
+      utterance.lang = "en-US";
+      utterance.rate = 0.92;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function togglePdfViewer() {
+      const section = document.getElementById("pdfViewerSection");
+      section.classList.toggle("open");
+      if (section.classList.contains("open")) {
+        section.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // 初始化
+    initBackgrounds();
+    loadPdfFromUrl(PDF_FILENAME);
+  </script>
+</body>
+</html>
