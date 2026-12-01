@@ -3,16 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>單字打字記憶館 | Typing & Vocab</title>
+  <title>單字拼寫記憶庫</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
-      --panel-bg: rgba(15, 23, 42, 0.62);
-      --panel-border: rgba(255, 255, 255, 0.22);
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #334155;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
       --correct: #4ade80;
       --wrong: #f87171;
-      --pending: rgba(255, 255, 255, 0.45);
-      --accent: #38bdf8;
+      --warn: #fbbf24;
     }
 
     * {
@@ -23,179 +27,213 @@
     }
 
     body {
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
-      color: #fff;
-      background: #0f172a;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      overflow: hidden;
-      user-select: none;
     }
 
-    /* 清晰擬真背景輪播（無模糊、無黑幕） */
-    .bg-slideshow {
-      position: fixed;
-      inset: 0;
-      z-index: -2;
-    }
-
-    .bg-slide {
-      position: absolute;
-      inset: 0;
-      background-size: cover;
-      background-position: center;
-      opacity: 0;
-      transform: scale(1.05);
-      transition: opacity 2s ease-in-out, transform 12s ease-out;
-    }
-
-    .bg-slide.active {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    /* 僅在上下邊緣加極淡漸層，保留完整背景清晰度 */
-    .bg-vignette {
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      background: linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.35) 0%,
-        rgba(0, 0, 0, 0.08) 45%,
-        rgba(0, 0, 0, 0.45) 100%
-      );
-      pointer-events: none;
-    }
-
-    /* 頂部極簡數據與設定列 */
+    /* 頂部統計與模式切換 */
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1.2rem 2rem;
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--border);
       flex-wrap: wrap;
       gap: 1rem;
     }
 
-    .stats-bar {
+    .stats {
       display: flex;
       gap: 1.5rem;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(12px);
-      padding: 0.65rem 1.4rem;
-      border-radius: 999px;
       font-size: 0.95rem;
+      color: var(--muted);
     }
 
-    .stat-item span {
+    .stats strong {
       color: var(--accent);
-      font-weight: 700;
       font-size: 1.1rem;
-      margin-left: 0.3rem;
+      margin-left: 0.25rem;
     }
 
-    .top-controls {
+    .mode-tabs {
       display: flex;
       gap: 0.6rem;
       flex-wrap: wrap;
+      align-items: center;
     }
 
-    .pill-btn {
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(12px);
-      color: #fff;
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
       padding: 0.55rem 1rem;
-      border-radius: 999px;
-      font-size: 0.85rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.15s;
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
     }
 
-    .pill-btn:hover {
-      background: rgba(255, 255, 255, 0.22);
+    .btn:hover {
+      background: var(--surface-hover);
     }
 
-    .pill-btn.active {
+    .btn.active {
+      background: rgba(56, 189, 248, 0.18);
       border-color: var(--accent);
-      color: #7dd3fc;
+      color: var(--accent);
+      font-weight: 600;
     }
 
-    /* 中央打字練習主舞台 */
-    main {
+    .btn-warn {
+      border-color: rgba(251, 191, 36, 0.5);
+      color: var(--warn);
+    }
+
+    .btn-warn:hover {
+      background: rgba(251, 191, 36, 0.15);
+    }
+
+    /* 主版面：左側打字區 + 右側複習區 */
+    .workspace {
       flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 1.5rem;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 打字練習卡片 */
+    .practice-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2.5rem 2rem;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 1rem;
-    }
-
-    .typing-box {
-      width: 100%;
-      max-width: 760px;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(16px);
-      border-radius: 28px;
-      padding: 2.8rem 2.5rem;
       text-align: center;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
       position: relative;
-      transition: transform 0.15s;
     }
 
-    .typing-box.shake {
+    .practice-card.shake {
       animation: shake 0.25s ease-in-out;
     }
 
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-8px); }
-      75% { transform: translateX(8px); }
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
     }
 
-    /* 頁碼/題庫範圍選擇 */
-    .source-tag {
-      font-size: 0.8rem;
-      color: #cbd5e1;
-      margin-bottom: 1.4rem;
+    .source-bar {
       display: flex;
-      justify-content: center;
       align-items: center;
       gap: 0.6rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      justify-content: center;
     }
 
-    .source-tag select {
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #fff;
-      padding: 0.25rem 0.6rem;
+    select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.35rem 0.7rem;
       border-radius: 8px;
-      font-size: 0.8rem;
+      font-size: 0.85rem;
       outline: none;
       cursor: pointer;
     }
 
-    .source-tag select option {
-      background: #1e293b;
-      color: #fff;
+    /* 題目：中文意思 + 讀英文按鈕 */
+    .prompt-section {
+      margin-bottom: 2rem;
     }
 
-    /* 單字字母逐字顯示區 */
-    .word-display {
-      font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
-      font-size: clamp(2.4rem, 6vw, 4.2rem);
+    .meaning-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+      margin-bottom: 0.5rem;
+    }
+
+    .chinese-meaning {
+      font-size: clamp(1.7rem, 4vw, 2.5rem);
       font-weight: 700;
-      letter-spacing: 3px;
+      color: #fff;
       margin-bottom: 1rem;
-      min-height: 5rem;
+      min-height: 3rem;
+    }
+
+    .audio-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .speak-btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 0.6rem 1.3rem;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .speak-btn:hover {
+      background: #7dd3fc;
+      transform: scale(1.03);
+    }
+
+    .hint-btn {
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--warn);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      padding: 0.6rem 1.2rem;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .hint-btn:hover {
+      background: rgba(251, 191, 36, 0.25);
+    }
+
+    /* 拼字顯示區 */
+    .word-slots {
+      font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 700;
+      letter-spacing: 6px;
+      margin: 1rem 0 1.5rem;
+      min-height: 4.5rem;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -203,333 +241,326 @@
     }
 
     .char {
-      color: var(--pending);
-      transition: color 0.08s;
-      position: relative;
+      display: inline-block;
+      min-width: 1.5rem;
+      border-bottom: 3px solid #475569;
+      margin: 0 3px;
+      padding-bottom: 4px;
+      color: transparent;
+      transition: all 0.1s;
+    }
+
+    .char.hinted {
+      color: rgba(251, 191, 36, 0.65);
+      border-bottom-color: var(--warn);
     }
 
     .char.correct {
       color: var(--correct);
-      text-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+      border-bottom-color: var(--correct);
     }
 
     .char.wrong {
       color: var(--wrong);
-      background: rgba(248, 113, 113, 0.2);
-      border-radius: 4px;
+      border-bottom-color: var(--wrong);
     }
 
-    .char.current::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      bottom: -4px;
-      width: 100%;
-      height: 3px;
-      background: var(--accent);
-      border-radius: 2px;
-      animation: blink 1s infinite;
+    .char.current {
+      border-bottom-color: var(--accent);
     }
 
-    @keyframes blink {
-      0%, 49% { opacity: 1; }
-      50%, 100% { opacity: 0.2; }
+    .review-notice {
+      font-size: 0.85rem;
+      color: var(--warn);
+      min-height: 1.3rem;
+      margin-bottom: 0.8rem;
     }
 
-    /* 中文釋義提示 */
-    .meaning-box {
-      font-size: 1.35rem;
-      color: #f1f5f9;
-      margin-bottom: 1.8rem;
-      min-height: 2rem;
-      font-weight: 500;
+    .shortcuts {
+      margin-top: 1.2rem;
+      font-size: 0.8rem;
+      color: var(--muted);
     }
 
-    .meaning-box.hidden-text {
-      filter: blur(8px);
-      cursor: pointer;
+    kbd {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 0.15rem 0.45rem;
+      border-radius: 5px;
+      font-size: 0.75rem;
     }
 
-    /* 下一個單字預覽 */
-    .next-preview {
-      font-size: 0.9rem;
-      color: rgba(255, 255, 255, 0.55);
-      letter-spacing: 1px;
-    }
-
-    /* 隱藏輸入框，支援手機與實體鍵盤直接打字 */
     #hiddenInput {
       position: absolute;
       opacity: 0;
       pointer-events: none;
     }
 
-    .hint-footer {
-      margin-top: 1.4rem;
-      font-size: 0.8rem;
-      color: rgba(255, 255, 255, 0.55);
+    /* 右側：複習區面板 */
+    .review-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 1.4rem;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 130px);
     }
 
-    kbd {
-      background: rgba(255, 255, 255, 0.15);
-      padding: 0.15rem 0.45rem;
-      border-radius: 5px;
-      font-size: 0.75rem;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    /* 底部背景切換列 */
-    footer {
+    .review-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1rem 2rem;
-      font-size: 0.85rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.9rem;
     }
 
-    .bg-bar {
-      margin-left: auto;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(12px);
-      padding: 0.45rem 1rem;
-      border-radius: 999px;
+    .review-header h2 {
+      font-size: 1.05rem;
+      color: var(--warn);
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.4rem;
     }
 
-    .bg-bar button {
-      background: none;
-      border: none;
+    .review-badge {
+      background: rgba(251, 191, 36, 0.2);
+      color: var(--warn);
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+    }
+
+    .review-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .review-actions .btn {
+      flex: 1;
+      justify-content: center;
+      font-size: 0.8rem;
+      padding: 0.45rem 0.6rem;
+    }
+
+    .review-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      padding-right: 0.2rem;
+    }
+
+    .review-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .review-word-info {
+      text-align: left;
+    }
+
+    .review-word-info .en {
+      font-weight: 700;
+      font-size: 0.98rem;
       color: #fff;
-      cursor: pointer;
-      font-size: 0.9rem;
-      padding: 0.15rem 0.4rem;
-      border-radius: 6px;
     }
 
-    .bg-bar button:hover {
-      background: rgba(255, 255, 255, 0.2);
+    .review-word-info .zh {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    .review-item-btns {
+      display: flex;
+      gap: 0.3rem;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0.3rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: #fff;
+    }
+
+    .empty-review {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 2rem 0.5rem;
+      line-height: 1.6;
     }
   </style>
 </head>
 <body onclick="focusTyping()">
 
-  <!-- 高畫質擬真背景輪播 -->
-  <div class="bg-slideshow" id="bgSlideshow"></div>
-  <div class="bg-vignette"></div>
-
-  <!-- 頂部數據與功能開關 -->
   <header>
-    <div class="stats-bar">
-      <div class="stat-item">速度 <span id="wpmStat">0</span> WPM</div>
-      <div class="stat-item">正確率 <span id="accStat">100%</span></div>
-      <div class="stat-item">完成單字 <span id="countStat">0</span></div>
+    <div class="stats">
+      <div>速度 <strong id="wpmStat">0</strong> WPM</div>
+      <div>正確率 <strong id="accStat">100%</strong></div>
+      <div>已完成 <strong id="doneStat">0</strong> 字</div>
     </div>
 
-    <div class="top-controls">
-      <button class="pill-btn active" id="soundToggleBtn" onclick="toggleAutoSpeak(event)">🔊 自動發音：開</button>
-      <button class="pill-btn active" id="meaningToggleBtn" onclick="toggleMeaning(event)">👁️ 中文提示：顯示</button>
-      <button class="pill-btn active" id="shuffleToggleBtn" onclick="toggleShuffle(event)">🔀 隨機出題：開</button>
-      <label class="pill-btn" style="cursor:pointer;" onclick="event.stopPropagation()">
-        📂 載入其他 PDF
+    <div class="mode-tabs" onclick="event.stopPropagation()">
+      <button class="btn active" id="modeAllBtn" onclick="switchMode('all')">📚 全部題庫</button>
+      <button class="btn" id="modeReviewBtn" onclick="switchMode('review')">📌 只練複習區 (<span id="topReviewCount">0</span>)</button>
+      <button class="btn" id="shuffleBtn" onclick="toggleShuffle()">🔀 隨機順序</button>
+      <label class="btn" style="cursor:pointer;">
+        📂 換其他 PDF
         <input type="file" id="localPdfInput" accept="application/pdf" hidden />
       </label>
     </div>
   </header>
 
-  <!-- 中央單字打字練習區 -->
-  <main>
-    <div class="typing-box" id="typingBox">
-      <div class="source-tag">
-        <span id="pdfStatusText">正在讀取 vocabulary.pdf ...</span>
-        <select id="pageRangeSelect" onchange="changePageRange()" onclick="event.stopPropagation()" style="display:none;"></select>
+  <div class="workspace">
+    <!-- 左側：主要拼字練習區 -->
+    <main class="practice-card" id="practiceCard">
+      <div class="source-bar" onclick="event.stopPropagation()">
+        <span id="statusText">正在讀取 vocabulary.pdf ...</span>
+        <select id="pageSelect" onchange="onPageChange()" style="display:none;"></select>
       </div>
 
-      <div class="word-display" id="wordDisplay">Loading...</div>
-      <div class="meaning-box" id="meaningBox">載入單字庫中</div>
-      <div class="next-preview" id="nextPreview"></div>
+      <div class="prompt-section">
+        <div class="meaning-label">中文意思</div>
+        <div class="chinese-meaning" id="chineseMeaning">載入中...</div>
+
+        <div class="audio-row" onclick="event.stopPropagation()">
+          <button class="speak-btn" onclick="speakCurrent()">🔊 讀英文</button>
+          <button class="hint-btn" onclick="triggerHint()">💡 提示（加入複習區）</button>
+        </div>
+      </div>
+
+      <div class="review-notice" id="reviewNotice"></div>
+
+      <!-- 單字底線拼字格 -->
+      <div class="word-slots" id="wordSlots"></div>
 
       <input type="text" id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
 
-      <div class="hint-footer">
-        直接敲擊鍵盤開始打字 ・ <kbd>Tab</kbd> 重新發音 ・ <kbd>Esc</kbd> 跳過此字
+      <div class="shortcuts">
+        直接按鍵盤拼字 ・ <kbd>Tab</kbd> 讀英文 ・ <kbd>Enter</kbd> 提示 ・ <kbd>Esc</kbd> 跳過
       </div>
-    </div>
-  </main>
+    </main>
 
-  <!-- 右下角清晰擬真背景控制器 -->
-  <footer>
-    <div class="bg-bar" onclick="event.stopPropagation()">
-      <span id="bgLabel">風景 1/7</span>
-      <button onclick="prevBg()" title="上一張">◀</button>
-      <button onclick="toggleBgPlay()" id="playBtn" title="暫停/自動輪播">⏸</button>
-      <button onclick="nextBg()" title="下一張">▶</button>
-    </div>
-  </footer>
+    <!-- 右側：複習區 -->
+    <aside class="review-panel" onclick="event.stopPropagation()">
+      <div class="review-header">
+        <h2>📌 複習區</h2>
+        <span class="review-badge" id="reviewCountBadge">0 字</span>
+      </div>
+
+      <div class="review-actions">
+        <button class="btn btn-warn" onclick="switchMode('review')">開始複習這些字</button>
+        <button class="btn" onclick="clearReviewList()">清空</button>
+      </div>
+
+      <div class="review-list" id="reviewList">
+        <div class="empty-review">不會拼的時候按「💡 提示」，<br>單字就會自動收錄到這裡！</div>
+      </div>
+    </aside>
+  </div>
 
   <script>
-    // ==========================================
-    // 1. 7張高畫質擬真背景輪播（無模糊遮罩）
-    // ==========================================
-    const backgrounds = [
-      { name: "瑞士阿爾卑斯雪山湖泊", url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2200&q=90" },
-      { name: "京都嵐山晨間竹林", url: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=2200&q=90" },
-      { name: "挪威峽灣木屋", url: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=2200&q=90" },
-      { name: "加州海岸日落公路", url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2200&q=90" },
-      { name: "古典歐洲圖書館", url: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=2200&q=90" },
-      { name: "冰島極光夜空", url: "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=2200&q=90" },
-      { name: "東京涉谷雨夜街頭", url: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=2200&q=90" }
-    ];
-
-    let bgIdx = 0;
-    let bgInterval = null;
-    let bgPlaying = true;
-
-    function initBg() {
-      const box = document.getElementById("bgSlideshow");
-      backgrounds.forEach((b, i) => {
-        const div = document.createElement("div");
-        div.className = "bg-slide" + (i === 0 ? " active" : "");
-        div.style.backgroundImage = `url('${b.url}')`;
-        box.appendChild(div);
-      });
-      updateBgUI();
-      bgInterval = setInterval(nextBg, 8000);
-    }
-
-    function showBg(i) {
-      const slides = document.querySelectorAll(".bg-slide");
-      slides[bgIdx].classList.remove("active");
-      bgIdx = (i + backgrounds.length) % backgrounds.length;
-      slides[bgIdx].classList.add("active");
-      updateBgUI();
-    }
-
-    function updateBgUI() {
-      document.getElementById("bgLabel").textContent = `${backgrounds[bgIdx].name} (${bgIdx + 1}/${backgrounds.length})`;
-    }
-
-    function nextBg() { showBg(bgIdx + 1); }
-    function prevBg() { showBg(bgIdx - 1); }
-    function toggleBgPlay() {
-      bgPlaying = !bgPlaying;
-      document.getElementById("playBtn").textContent = bgPlaying ? "⏸" : "▶";
-      if (bgPlaying) bgInterval = setInterval(nextBg, 8000);
-      else clearInterval(bgInterval);
-    }
-
-    // ==========================================
-    // 2. 智慧讀取 GitHub 上的 vocabulary.pdf（自動抓單字、過濾句子）
-    // ==========================================
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    let pagesVocab = []; // 每一頁解析出的單字陣列
-    let activeWords = []; // 目前選取範圍的單字池
-    let wordQueue = [];
-    let currentWordObj = null;
-    let charIndex = 0;
-
-    // 打字設定與統計
-    let autoSpeak = true;
-    let showMeaning = true;
+    // 狀態變數
+    let pagesWords = [];       // 每一頁的純英文單字陣列
+    let pool = [];             // 當前練習題庫
+    let queue = [];            // 排隊出題清單
+    let currentWord = "";      // 當前目標英文單字
+    let currentMeaning = "";   // 當前中文意思
+    let charIdx = 0;           // 目前打到第幾個字母
+    let hintLevel = 0;         // 0=無提示, 1=顯示首尾字母, 2=顯示完整單字
+    let practiceMode = "all";  // 'all' 或 'review'
     let isShuffle = true;
-    let completedWords = 0;
-    let totalKeystrokes = 0;
-    let correctKeystrokes = 0;
+
+    // 統計
+    let doneCount = 0;
+    let totalKeys = 0;
+    let correctKeys = 0;
     let startTime = null;
 
+    // 本地快取：翻譯快取 & 複習區清單
+    const translationCache = JSON.parse(localStorage.getItem("vocab_zh_cache") || "{}");
+    let reviewList = JSON.parse(localStorage.getItem("vocab_review_list") || "[]");
+
+    // ==========================================
+    // 1. 讀取 GitHub 上的 vocabulary.pdf（只抓純英文單字）
+    // ==========================================
     async function loadPdf(url) {
-      const statusEl = document.getElementById("pdfStatusText");
+      const statusEl = document.getElementById("statusText");
       try {
         const pdf = await pdfjsLib.getDocument(url).promise;
-        pagesVocab = [];
-        let totalCount = 0;
+        pagesWords = [];
+        let total = 0;
 
         for (let p = 1; p <= pdf.numPages; p++) {
           const page = await pdf.getPage(p);
           const content = await page.getTextContent();
-          const lines = extractLines(content.items);
-          const wordsOnPage = parseWordsFromLines(lines);
-          pagesVocab.push(wordsOnPage);
-          totalCount += wordsOnPage.length;
+          const words = extractPureEnglishWords(content.items);
+          pagesWords.push(words);
+          total += words.length;
         }
 
-        if (totalCount > 0) {
-          statusEl.textContent = `📚 已載入 vocabulary.pdf（共 ${pdf.numPages} 頁 / ${totalCount} 個單字）`;
-          buildPageSelector(pdf.numPages);
-          setActiveRange("all");
+        if (total > 0) {
+          statusEl.textContent = `已載入 vocabulary.pdf（共 ${pdf.numPages} 頁 / ${total} 個單字）`;
+          buildPageSelect(pdf.numPages);
+          selectPageRange("all");
         } else {
-          statusEl.textContent = `⚠️ PDF 內未偵測到可讀取文字（可能為掃描圖片檔），目前使用內建單字庫`;
-          useFallbackWords();
+          statusEl.textContent = "PDF 內未偵測到文字，使用內建示範單字";
+          loadFallback();
         }
-      } catch (e) {
-        statusEl.textContent = `💡 未偵測到 vocabulary.pdf，目前使用內建單字庫`;
-        useFallbackWords();
+      } catch (err) {
+        statusEl.textContent = "未偵測到 vocabulary.pdf，使用內建示範單字";
+        loadFallback();
       }
     }
 
-    function extractLines(items) {
-      const map = {};
-      items.forEach(item => {
-        const y = Math.round(item.transform[5] / 6) * 6;
-        if (!map[y]) map[y] = [];
-        map[y].push({ x: item.transform[4], str: item.str });
-      });
-      return Object.keys(map)
-        .sort((a, b) => b - a)
-        .map(y => map[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" ").trim())
-        .filter(Boolean);
-    }
-
-    // 寬容解析：抓取英文單字與同行中文，自動排除長句與頁碼雜訊
-    function parseWordsFromLines(lines) {
-      const list = [];
+    // 從 PDF 頁面精準提取純英文單字（排除頁碼、單字母、詞性縮寫）
+    function extractPureEnglishWords(items) {
+      const stopWords = new Set([
+        "adj", "adv", "prep", "conj", "pron", "aux", "vt", "vi", "n", "v", "page", "unit", "lesson"
+      ]);
       const seen = new Set();
+      const result = [];
 
-      for (const raw of lines) {
-        // 移除開頭編號，如 "1." 或 "(12)"
-        const line = raw.replace(/^[\(\[]?\d+[\.\)\]]?\s*/, "").trim();
-
-        // 若英文單字超過 4 個，視為例句直接跳過！
-        const engWords = line.match(/[a-zA-Z]+/g) || [];
-        if (engWords.length === 0 || engWords.length > 4) continue;
-
-        // 抓出主要英文單字（長度 2~24 的英文字母）
-        const wordMatch = line.match(/\b([a-zA-Z]{2,24}(?:-[a-zA-Z]{2,15})?)\b/);
-        if (!wordMatch) continue;
-        const word = wordMatch[1];
-
-        // 過濾常見詞性縮寫本身被當成單字
-        if (["adj", "adv", "prep", "conj", "pron", "aux", "vt", "vi"].includes(word.toLowerCase())) continue;
-
-        // 抓出同行中文解釋（包含詞性標記）
-        const rest = line.slice(line.indexOf(word) + word.length).trim();
-        const cleanMeaning = rest
-          .replace(/\/[^\/]+\/|\[[^\]]+\]/g, "") // 去掉音標讓畫面更乾淨
-          .replace(/^[-–—:：\s]+/, "")
-          .trim();
-
-        const key = word.toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          list.push({
-            word: word,
-            meaning: cleanMeaning || "（無中文釋義）"
-          });
-        }
-      }
-      return list;
+      items.forEach(item => {
+        const tokens = item.str.match(/\b[a-zA-Z]{2,24}\b/g) || [];
+        tokens.forEach(w => {
+          const lower = w.toLowerCase();
+          if (!stopWords.has(lower) && !seen.has(lower)) {
+            seen.add(lower);
+            result.push(w);
+          }
+        });
+      });
+      return result;
     }
 
-    function buildPageSelector(numPages) {
-      const sel = document.getElementById("pageRangeSelect");
+    function buildPageSelect(numPages) {
+      const sel = document.getElementById("pageSelect");
       sel.innerHTML = `<option value="all">全部頁面 (${numPages} 頁)</option>`;
-      const step = 5;
-      for (let i = 0; i < numPages; i += step) {
-        const end = Math.min(i + step, numPages);
+      for (let i = 0; i < numPages; i += 5) {
+        const end = Math.min(i + 5, numPages);
         const opt = document.createElement("option");
         opt.value = `${i}-${end}`;
         opt.textContent = `第 ${i + 1} ~ ${end} 頁`;
@@ -538,166 +569,303 @@
       sel.style.display = "inline-block";
     }
 
-    function changePageRange() {
-      setActiveRange(document.getElementById("pageRangeSelect").value);
+    function onPageChange() {
+      if (practiceMode !== "all") switchMode("all");
+      selectPageRange(document.getElementById("pageSelect").value);
     }
 
-    function setActiveRange(val) {
+    function selectPageRange(val) {
       if (val === "all") {
-        activeWords = pagesVocab.flat();
+        pool = pagesWords.flat();
       } else {
-        const [start, end] = val.split("-").map(Number);
-        activeWords = pagesVocab.slice(start, end).flat();
+        const [s, e] = val.split("-").map(Number);
+        pool = pagesWords.slice(s, e).flat();
       }
-      if (activeWords.length === 0) activeWords = pagesVocab.flat();
+      if (pool.length === 0) pool = pagesWords.flat();
       refillQueue();
-      nextWord();
+      nextQuestion();
     }
 
-    function useFallbackWords() {
-      activeWords = [
-        { word: "authentic", meaning: "adj. 真實的；道地的" },
-        { word: "resilience", meaning: "n. 韌性；恢復力" },
-        { word: "contemplate", meaning: "v. 深思；凝視" },
-        { word: "inevitable", meaning: "adj. 不可避免的" },
-        { word: "perspective", meaning: "n. 觀點；視角" },
-        { word: "accomplish", meaning: "v. 完成；實現" }
-      ];
+    function loadFallback() {
+      pool = ["fantasy", "relic", "authentic", "resilience", "contemplate", "inevitable", "perspective"];
       refillQueue();
-      nextWord();
+      nextQuestion();
     }
 
     // ==========================================
-    // 3. 單字打字練習引擎
+    // 2. 自動查詢英文單字的繁體中文意思
+    // ==========================================
+    async function fetchChineseMeaning(word) {
+      const key = word.toLowerCase();
+      if (translationCache[key]) return translationCache[key];
+
+      try {
+        const res = await fetch(
+          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-TW`
+        );
+        const data = await res.json();
+        let zh = data?.responseData?.translatedText || "";
+        // 清理多餘標點並儲存快取
+        zh = zh.replace(/[。.!！]+$/, "").trim();
+        if (zh && zh.toLowerCase() !== key) {
+          translationCache[key] = zh;
+          localStorage.setItem("vocab_zh_cache", JSON.stringify(translationCache));
+          return zh;
+        }
+      } catch (e) {}
+      return "（請按「🔊 讀英文」聽發音拼字）";
+    }
+
+    // ==========================================
+    // 3. 出題、中文提示、讀英文與拼字判斷
     // ==========================================
     function refillQueue() {
-      wordQueue = [...activeWords];
+      const source = practiceMode === "review" ? reviewList.map(r => r.word) : pool;
+      queue = [...source];
       if (isShuffle) {
-        for (let i = wordQueue.length - 1; i > 0; i--) {
+        for (let i = queue.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [wordQueue[i], wordQueue[j]] = [wordQueue[j], wordQueue[i]];
+          [queue[i], queue[j]] = [queue[j], queue[i]];
         }
       }
     }
 
-    function nextWord() {
-      if (wordQueue.length === 0) refillQueue();
-      currentWordObj = wordQueue.shift();
-      charIndex = 0;
-      renderCurrentWord();
-      if (autoSpeak) speak(currentWordObj.word);
+    async function nextQuestion() {
+      if (practiceMode === "review" && reviewList.length === 0) {
+        alert("複習區目前沒有單字，已切換回全部題庫！");
+        switchMode("all");
+        return;
+      }
+
+      if (queue.length === 0) refillQueue();
+      currentWord = queue.shift();
+      charIdx = 0;
+      hintLevel = 0;
+      document.getElementById("reviewNotice").textContent = "";
+
+      // 先顯示底線格數與載入中
+      renderWordSlots();
+      document.getElementById("chineseMeaning").textContent = "查詢中文意思中...";
+
+      // 自動朗讀一次英文
+      speakCurrent();
+
+      // 查詢並顯示中文意思
+      const targetWord = currentWord;
+      const zh = await fetchChineseMeaning(targetWord);
+      if (currentWord === targetWord) {
+        currentMeaning = zh;
+        document.getElementById("chineseMeaning").textContent = zh;
+      }
+
+      // 預先抓取下一題的中文翻譯（讓下一題秒顯示）
+      if (queue[0]) fetchChineseMeaning(queue[0]);
     }
 
-    function renderCurrentWord() {
-      const display = document.getElementById("wordDisplay");
-      display.innerHTML = "";
-      [...currentWordObj.word].forEach((ch, idx) => {
+    function renderWordSlots() {
+      const container = document.getElementById("wordSlots");
+      container.innerHTML = "";
+      const len = currentWord.length;
+
+      [...currentWord].forEach((ch, idx) => {
         const span = document.createElement("span");
-        span.className = "char" + (idx === 0 ? " current" : "");
-        span.textContent = ch;
-        display.appendChild(span);
+        span.className = "char";
+
+        if (idx < charIdx) {
+          span.textContent = ch;
+          span.classList.add("correct");
+        } else {
+          if (idx === charIdx) span.classList.add("current");
+
+          // 根據提示等級決定是否顯示未打出的字母
+          if (hintLevel === 1 && (idx === 0 || idx === len - 1)) {
+            span.textContent = ch;
+            span.classList.add("hinted");
+          } else if (hintLevel >= 2) {
+            span.textContent = ch;
+            span.classList.add("hinted");
+          } else {
+            span.textContent = "_";
+          }
+        }
+        container.appendChild(span);
       });
-
-      const meaningBox = document.getElementById("meaningBox");
-      meaningBox.textContent = currentWordObj.meaning;
-      meaningBox.classList.toggle("hidden-text", !showMeaning);
-
-      const nextObj = wordQueue[0];
-      document.getElementById("nextPreview").textContent = nextObj ? `Next: ${nextObj.word}` : "";
     }
 
+    // 按「💡 提示」：顯示字母並自動加入複習區
+    function triggerHint() {
+      if (!currentWord) return;
+      hintLevel = Math.min(hintLevel + 1, 2);
+      renderWordSlots();
+      addToReview(currentWord, currentMeaning);
+      document.getElementById("reviewNotice").textContent =
+        hintLevel === 1
+          ? "已顯示首尾字母提示，並將此字加入「📌 複習區」"
+          : "已顯示完整單字提示，並將此字加入「📌 複習區」";
+      focusTyping();
+    }
+
+    function speakCurrent() {
+      if (!currentWord || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(currentWord);
+      u.lang = "en-US";
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+      focusTyping();
+    }
+
+    // 鍵盤打字監聽
     document.addEventListener("keydown", (e) => {
-      if (!currentWordObj) return;
+      if (!currentWord) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === "Tab") {
         e.preventDefault();
-        speak(currentWordObj.word);
+        speakCurrent();
+        return;
+      }
+
+      if (e.key === "Enter") {
+        e.preventDefault();
+        triggerHint();
         return;
       }
 
       if (e.key === "Escape") {
         e.preventDefault();
-        nextWord();
+        nextQuestion();
         return;
       }
 
-      if (e.key.length !== 1) return;
+      if (e.key.length !== 1 || !/[a-zA-Z\-']/.test(e.key)) return;
       if (!startTime) startTime = Date.now();
 
-      const targetChar = currentWordObj.word[charIndex];
-      const spans = document.querySelectorAll("#wordDisplay .char");
-      totalKeystrokes++;
+      const expected = currentWord[charIdx];
+      const slots = document.querySelectorAll("#wordSlots .char");
+      totalKeys++;
 
-      if (e.key === targetChar) {
-        correctKeystrokes++;
-        spans[charIndex].classList.remove("current", "wrong");
-        spans[charIndex].classList.add("correct");
-        charIndex++;
+      if (e.key.toLowerCase() === expected.toLowerCase()) {
+        correctKeys++;
+        charIdx++;
+        renderWordSlots();
 
-        if (charIndex >= currentWordObj.word.length) {
-          completedWords++;
+        if (charIdx >= currentWord.length) {
+          doneCount++;
           updateStats();
-          setTimeout(nextWord, 140);
-        } else {
-          spans[charIndex].classList.add("current");
+          setTimeout(nextQuestion, 220);
         }
       } else {
-        spans[charIndex].classList.add("wrong");
-        const box = document.getElementById("typingBox");
-        box.classList.remove("shake");
-        void box.offsetWidth;
-        box.classList.add("shake");
+        slots[charIdx].textContent = e.key;
+        slots[charIdx].classList.add("wrong");
+        const card = document.getElementById("practiceCard");
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+        setTimeout(() => renderWordSlots(), 220);
       }
       updateStats();
     });
 
     function updateStats() {
-      document.getElementById("countStat").textContent = completedWords;
-      const acc = totalKeystrokes === 0 ? 100 : Math.round((correctKeystrokes / totalKeystrokes) * 100);
+      document.getElementById("doneStat").textContent = doneCount;
+      const acc = totalKeys === 0 ? 100 : Math.round((correctKeys / totalKeys) * 100);
       document.getElementById("accStat").textContent = acc + "%";
-
       if (startTime) {
         const mins = (Date.now() - startTime) / 60000;
-        const wpm = mins > 0.02 ? Math.round((correctKeystrokes / 5) / mins) : 0;
+        const wpm = mins > 0.02 ? Math.round((correctKeys / 5) / mins) : 0;
         document.getElementById("wpmStat").textContent = wpm;
       }
     }
 
-    function speak(text) {
+    // ==========================================
+    // 4. 複習區管理（自動儲存）
+    // ==========================================
+    function addToReview(word, meaning) {
+      const exists = reviewList.some(item => item.word.toLowerCase() === word.toLowerCase());
+      if (!exists) {
+        reviewList.unshift({
+          word: word,
+          meaning: meaning || translationCache[word.toLowerCase()] || ""
+        });
+        saveReviewList();
+        renderReviewList();
+      }
+    }
+
+    function removeFromReview(word) {
+      reviewList = reviewList.filter(item => item.word.toLowerCase() !== word.toLowerCase());
+      saveReviewList();
+      renderReviewList();
+    }
+
+    function clearReviewList() {
+      if (reviewList.length === 0) return;
+      if (!confirm("確定要清空所有複習區單字嗎？")) return;
+      reviewList = [];
+      saveReviewList();
+      renderReviewList();
+      if (practiceMode === "review") switchMode("all");
+    }
+
+    function saveReviewList() {
+      localStorage.setItem("vocab_review_list", JSON.stringify(reviewList));
+    }
+
+    function renderReviewList() {
+      const listEl = document.getElementById("reviewList");
+      document.getElementById("reviewCountBadge").textContent = `${reviewList.length} 字`;
+      document.getElementById("topReviewCount").textContent = reviewList.length;
+
+      if (reviewList.length === 0) {
+        listEl.innerHTML = `<div class="empty-review">不會拼的時候按「💡 提示」，<br>單字就會自動收錄到這裡！</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      reviewList.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "review-item";
+        div.innerHTML = `
+          <div class="review-word-info">
+            <div class="en">${item.word}</div>
+            <div class="zh">${item.meaning || ""}</div>
+          </div>
+          <div class="review-item-btns">
+            <button class="icon-btn" onclick="speakWord('${item.word}')" title="發音">🔊</button>
+            <button class="icon-btn" onclick="removeFromReview('${item.word}')" title="已學會，移除">✕</button>
+          </div>
+        `;
+        listEl.appendChild(div);
+      });
+    }
+
+    function speakWord(w) {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(w);
       u.lang = "en-US";
-      u.rate = 0.95;
       window.speechSynthesis.speak(u);
     }
 
-    function toggleAutoSpeak(e) {
-      e.stopPropagation();
-      autoSpeak = !autoSpeak;
-      const btn = document.getElementById("soundToggleBtn");
-      btn.textContent = autoSpeak ? "🔊 自動發音：開" : "🔇 自動發音：關";
-      btn.classList.toggle("active", autoSpeak);
-    }
-
-    function toggleMeaning(e) {
-      e.stopPropagation();
-      showMeaning = !showMeaning;
-      const btn = document.getElementById("meaningToggleBtn");
-      btn.textContent = showMeaning ? "👁️ 中文提示：顯示" : "🙈 中文提示：隱藏";
-      btn.classList.toggle("active", showMeaning);
-      document.getElementById("meaningBox").classList.toggle("hidden-text", !showMeaning);
-    }
-
-    function toggleShuffle(e) {
-      e.stopPropagation();
-      isShuffle = !isShuffle;
-      const btn = document.getElementById("shuffleToggleBtn");
-      btn.textContent = isShuffle ? "🔀 隨機出題：開" : "➡️ 照頁碼順序";
-      btn.classList.toggle("active", isShuffle);
+    function switchMode(mode) {
+      if (mode === "review" && reviewList.length === 0) {
+        alert("目前複習區還沒有單字喔！練習時按「💡 提示」就會自動加入。");
+        return;
+      }
+      practiceMode = mode;
+      document.getElementById("modeAllBtn").classList.toggle("active", mode === "all");
+      document.getElementById("modeReviewBtn").classList.toggle("active", mode === "review");
       refillQueue();
-      nextWord();
+      nextQuestion();
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      const btn = document.getElementById("shuffleBtn");
+      btn.textContent = isShuffle ? "🔀 隨機順序" : "➡️ 照頁碼順序";
+      refillQueue();
+      nextQuestion();
     }
 
     function focusTyping() {
@@ -709,8 +877,8 @@
       if (file) loadPdf(URL.createObjectURL(file));
     });
 
-    // 啟動
-    initBg();
+    // 初始化
+    renderReviewList();
     loadPdf("./vocabulary.pdf");
   </script>
 </body>
