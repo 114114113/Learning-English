@@ -3,18 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>單字學習庫 | Vocabulary Hub</title>
-  <!-- 引入 PDF.js 以便直接讀取並解析 GitHub 上的 PDF 檔案 -->
+  <title>單字打字記憶館 | Typing & Vocab</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
-      --glass-bg: rgba(15, 23, 42, 0.65);
-      --glass-border: rgba(255, 255, 255, 0.18);
-      --card-bg: rgba(255, 255, 255, 0.1);
-      --card-hover: rgba(255, 255, 255, 0.18);
+      --panel-bg: rgba(15, 23, 42, 0.62);
+      --panel-border: rgba(255, 255, 255, 0.22);
+      --correct: #4ade80;
+      --wrong: #f87171;
+      --pending: rgba(255, 255, 255, 0.45);
       --accent: #38bdf8;
-      --text-main: #f8fafc;
-      --text-muted: #cbd5e1;
     }
 
     * {
@@ -26,17 +24,20 @@
 
     body {
       min-height: 100vh;
-      color: var(--text-main);
-      background-color: #0f172a;
-      overflow-x: hidden;
+      color: #fff;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      user-select: none;
     }
 
-    /* 擬真背景輪播容器 */
+    /* 清晰擬真背景輪播（無模糊、無黑幕） */
     .bg-slideshow {
       position: fixed;
       inset: 0;
       z-index: -2;
-      overflow: hidden;
     }
 
     .bg-slide {
@@ -45,8 +46,8 @@
       background-size: cover;
       background-position: center;
       opacity: 0;
-      transform: scale(1.06);
-      transition: opacity 2.2s ease-in-out, transform 10s ease-out;
+      transform: scale(1.05);
+      transition: opacity 2s ease-in-out, transform 12s ease-out;
     }
 
     .bg-slide.active {
@@ -54,581 +55,663 @@
       transform: scale(1);
     }
 
-    /* 深色漸層遮罩，確保文字清晰可讀 */
-    .bg-overlay {
+    /* 僅在上下邊緣加極淡漸層，保留完整背景清晰度 */
+    .bg-vignette {
       position: fixed;
       inset: 0;
       z-index: -1;
-      background: radial-gradient(circle at top, rgba(15, 23, 42, 0.45), rgba(15, 23, 42, 0.85));
-      backdrop-filter: blur(4px);
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.35) 0%,
+        rgba(0, 0, 0, 0.08) 45%,
+        rgba(0, 0, 0, 0.45) 100%
+      );
+      pointer-events: none;
     }
 
-    /* 主容器 */
-    .container {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 2.5rem 1.5rem 5rem;
-    }
-
-    /* 頂部標題與控制列 */
+    /* 頂部極簡數據與設定列 */
     header {
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(16px);
-      border-radius: 20px;
-      padding: 1.8rem 2rem;
-      margin-bottom: 2rem;
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 1.2rem;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      padding: 1.2rem 2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
     }
 
-    .title-group h1 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      margin-bottom: 0.35rem;
-    }
-
-    .title-group p {
-      color: var(--text-muted);
+    .stats-bar {
+      display: flex;
+      gap: 1.5rem;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      padding: 0.65rem 1.4rem;
+      border-radius: 999px;
       font-size: 0.95rem;
     }
 
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      align-items: center;
+    .stat-item span {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin-left: 0.3rem;
     }
 
-    .btn {
-      padding: 0.65rem 1.15rem;
-      border-radius: 12px;
-      border: 1px solid var(--glass-border);
-      background: rgba(255, 255, 255, 0.1);
+    .top-controls {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
       color: #fff;
-      font-size: 0.9rem;
-      font-weight: 500;
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
       cursor: pointer;
-      text-decoration: none;
+      transition: all 0.2s;
       display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
-      transition: all 0.2s ease;
+      gap: 0.4rem;
     }
 
-    .btn:hover {
+    .pill-btn:hover {
       background: rgba(255, 255, 255, 0.22);
-      transform: translateY(-1px);
     }
 
-    .btn-primary {
-      background: var(--accent);
-      color: #0f172a;
-      border-color: transparent;
-      font-weight: 600;
+    .pill-btn.active {
+      border-color: var(--accent);
+      color: #7dd3fc;
     }
 
-    .btn-primary:hover {
-      background: #7dd3fc;
+    /* 中央打字練習主舞台 */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
     }
 
-    /* 搜尋列 */
-    .search-bar {
+    .typing-box {
       width: 100%;
-      margin-bottom: 1.8rem;
+      max-width: 760px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      border-radius: 28px;
+      padding: 2.8rem 2.5rem;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+      position: relative;
+      transition: transform 0.15s;
+    }
+
+    .typing-box.shake {
+      animation: shake 0.25s ease-in-out;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+
+    /* 頁碼/題庫範圍選擇 */
+    .source-tag {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      margin-bottom: 1.4rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .source-tag select {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 0.25rem 0.6rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .source-tag select option {
+      background: #1e293b;
+      color: #fff;
+    }
+
+    /* 單字字母逐字顯示區 */
+    .word-display {
+      font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+      font-size: clamp(2.4rem, 6vw, 4.2rem);
+      font-weight: 700;
+      letter-spacing: 3px;
+      margin-bottom: 1rem;
+      min-height: 5rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .char {
+      color: var(--pending);
+      transition: color 0.08s;
       position: relative;
     }
 
-    .search-bar input {
+    .char.correct {
+      color: var(--correct);
+      text-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+    }
+
+    .char.wrong {
+      color: var(--wrong);
+      background: rgba(248, 113, 113, 0.2);
+      border-radius: 4px;
+    }
+
+    .char.current::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -4px;
       width: 100%;
-      padding: 0.95rem 1.3rem;
-      border-radius: 14px;
-      border: 1px solid var(--glass-border);
-      background: var(--glass-bg);
-      backdrop-filter: blur(12px);
-      color: #fff;
-      font-size: 1rem;
-      outline: none;
-      transition: border-color 0.2s;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: blink 1s infinite;
     }
 
-    .search-bar input:focus {
-      border-color: var(--accent);
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.2; }
     }
 
-    .search-bar input::placeholder {
-      color: var(--text-muted);
-    }
-
-    /* 單字卡片網格 (純單字，無例句) */
-    .vocab-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 1.2rem;
-    }
-
-    .vocab-card {
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(14px);
-      border-radius: 16px;
-      padding: 1.4rem 1.5rem;
-      transition: all 0.25s ease;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    }
-
-    .vocab-card:hover {
-      background: rgba(30, 41, 59, 0.82);
-      border-color: rgba(56, 189, 248, 0.5);
-      transform: translateY(-3px);
-    }
-
-    .word-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 0.5rem;
-      margin-bottom: 0.4rem;
-    }
-
-    .word-title {
-      font-size: 1.4rem;
-      font-weight: 700;
-      color: #fff;
-      word-break: break-word;
-    }
-
-    .speak-btn {
-      background: rgba(255, 255, 255, 0.1);
-      border: none;
-      color: var(--accent);
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: background 0.2s;
-    }
-
-    .speak-btn:hover {
-      background: rgba(56, 189, 248, 0.25);
-    }
-
-    .phonetic {
-      font-size: 0.85rem;
-      color: var(--accent);
-      margin-bottom: 0.8rem;
-      font-family: "Lucida Sans Unicode", sans-serif;
-    }
-
-    .meaning-row {
-      display: flex;
-      align-items: baseline;
-      gap: 0.5rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .pos-tag {
-      font-size: 0.75rem;
-      padding: 0.15rem 0.5rem;
-      border-radius: 6px;
-      background: rgba(56, 189, 248, 0.2);
-      color: #7dd3fc;
-      font-weight: 600;
-      flex-shrink: 0;
-    }
-
-    .meaning-text {
-      font-size: 1.05rem;
+    /* 中文釋義提示 */
+    .meaning-box {
+      font-size: 1.35rem;
       color: #f1f5f9;
+      margin-bottom: 1.8rem;
+      min-height: 2rem;
       font-weight: 500;
     }
 
-    /* PDF 內嵌檢視區塊 (可切換顯示) */
-    .pdf-viewer-section {
-      display: none;
-      margin-top: 2rem;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      padding: 1rem;
-      backdrop-filter: blur(14px);
+    .meaning-box.hidden-text {
+      filter: blur(8px);
+      cursor: pointer;
     }
 
-    .pdf-viewer-section.open {
-      display: block;
-    }
-
-    .pdf-viewer-section iframe {
-      width: 100%;
-      height: 75vh;
-      border: none;
-      border-radius: 12px;
-      background: #1e293b;
-    }
-
-    /* 狀態提示 */
-    .status-banner {
-      text-align: center;
-      padding: 1rem;
-      margin-bottom: 1.5rem;
-      border-radius: 12px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      color: #e0f2fe;
+    /* 下一個單字預覽 */
+    .next-preview {
       font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 1px;
     }
 
-    /* 右下角背景輪播控制器 */
-    .bg-controls {
-      position: fixed;
-      bottom: 1.25rem;
-      right: 1.25rem;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
+    /* 隱藏輸入框，支援手機與實體鍵盤直接打字 */
+    #hiddenInput {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hint-footer {
+      margin-top: 1.4rem;
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    kbd {
+      background: rgba(255, 255, 255, 0.15);
+      padding: 0.15rem 0.45rem;
+      border-radius: 5px;
+      font-size: 0.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    /* 底部背景切換列 */
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      font-size: 0.85rem;
+    }
+
+    .bg-bar {
+      margin-left: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
       backdrop-filter: blur(12px);
-      padding: 0.5rem 0.9rem;
+      padding: 0.45rem 1rem;
       border-radius: 999px;
       display: flex;
       align-items: center;
       gap: 0.6rem;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      z-index: 10;
     }
 
-    .bg-controls button {
+    .bg-bar button {
       background: none;
       border: none;
       color: #fff;
       cursor: pointer;
       font-size: 0.9rem;
-      padding: 0.2rem 0.4rem;
+      padding: 0.15rem 0.4rem;
       border-radius: 6px;
     }
 
-    .bg-controls button:hover {
-      background: rgba(255, 255, 255, 0.15);
+    .bg-bar button:hover {
+      background: rgba(255, 255, 255, 0.2);
     }
   </style>
 </head>
-<body>
+<body onclick="focusTyping()">
 
-  <!-- 擬真高畫質背景輪播層 -->
+  <!-- 高畫質擬真背景輪播 -->
   <div class="bg-slideshow" id="bgSlideshow"></div>
-  <div class="bg-overlay"></div>
+  <div class="bg-vignette"></div>
 
-  <div class="container">
-    <header>
-      <div class="title-group">
-        <h1>📖 單字記憶庫</h1>
-        <p id="subTitle">純單字快速複習 ・ 自動同步 GitHub PDF</p>
+  <!-- 頂部數據與功能開關 -->
+  <header>
+    <div class="stats-bar">
+      <div class="stat-item">速度 <span id="wpmStat">0</span> WPM</div>
+      <div class="stat-item">正確率 <span id="accStat">100%</span></div>
+      <div class="stat-item">完成單字 <span id="countStat">0</span></div>
+    </div>
+
+    <div class="top-controls">
+      <button class="pill-btn active" id="soundToggleBtn" onclick="toggleAutoSpeak(event)">🔊 自動發音：開</button>
+      <button class="pill-btn active" id="meaningToggleBtn" onclick="toggleMeaning(event)">👁️ 中文提示：顯示</button>
+      <button class="pill-btn active" id="shuffleToggleBtn" onclick="toggleShuffle(event)">🔀 隨機出題：開</button>
+      <label class="pill-btn" style="cursor:pointer;" onclick="event.stopPropagation()">
+        📂 載入其他 PDF
+        <input type="file" id="localPdfInput" accept="application/pdf" hidden />
+      </label>
+    </div>
+  </header>
+
+  <!-- 中央單字打字練習區 -->
+  <main>
+    <div class="typing-box" id="typingBox">
+      <div class="source-tag">
+        <span id="pdfStatusText">正在讀取 vocabulary.pdf ...</span>
+        <select id="pageRangeSelect" onchange="changePageRange()" onclick="event.stopPropagation()" style="display:none;"></select>
       </div>
 
-      <div class="actions">
-        <button class="btn" onclick="togglePdfViewer()">📄 檢視原始 PDF</button>
-        <a class="btn btn-primary" id="downloadPdfBtn" href="./vocabulary.pdf" download>⬇️ 下載 PDF</a>
-        <label class="btn" style="cursor: pointer;">
-          📂 本機測試 PDF
-          <input type="file" id="localPdfInput" accept="application/pdf" hidden />
-        </label>
+      <div class="word-display" id="wordDisplay">Loading...</div>
+      <div class="meaning-box" id="meaningBox">載入單字庫中</div>
+      <div class="next-preview" id="nextPreview"></div>
+
+      <input type="text" id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+
+      <div class="hint-footer">
+        直接敲擊鍵盤開始打字 ・ <kbd>Tab</kbd> 重新發音 ・ <kbd>Esc</kbd> 跳過此字
       </div>
-    </header>
-
-    <div class="status-banner" id="statusBanner">
-      正在讀取 GitHub 上的 <strong>vocabulary.pdf</strong> ...
     </div>
+  </main>
 
-    <div class="search-bar">
-      <input type="text" id="searchInput" placeholder="搜尋單字或中文意思..." oninput="filterWords()" />
+  <!-- 右下角清晰擬真背景控制器 -->
+  <footer>
+    <div class="bg-bar" onclick="event.stopPropagation()">
+      <span id="bgLabel">風景 1/7</span>
+      <button onclick="prevBg()" title="上一張">◀</button>
+      <button onclick="toggleBgPlay()" id="playBtn" title="暫停/自動輪播">⏸</button>
+      <button onclick="nextBg()" title="下一張">▶</button>
     </div>
-
-    <!-- 純單字卡片區域（無句子） -->
-    <div class="vocab-grid" id="vocabGrid"></div>
-
-    <!-- 內嵌 PDF 檢視器 -->
-    <div class="pdf-viewer-section" id="pdfViewerSection">
-      <iframe id="pdfIframe" src="./vocabulary.pdf"></iframe>
-    </div>
-  </div>
-
-  <!-- 背景切換控制列 -->
-  <div class="bg-controls">
-    <span id="bgSceneLabel">場景 1 / 7</span>
-    <button onclick="prevBg()" title="上一張背景">◀</button>
-    <button onclick="toggleBgPlay()" id="playPauseBtn" title="暫停/播放">⏸</button>
-    <button onclick="nextBg()" title="下一張背景">▶</button>
-  </div>
+  </footer>
 
   <script>
     // ==========================================
-    // 1. 多張擬真攝影背景設定 (7張高解析度寫實場景輪播)
+    // 1. 7張高畫質擬真背景輪播（無模糊遮罩）
     // ==========================================
-    const realisticBackgrounds = [
-      {
-        name: "晨光木質書桌",
-        url: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=2000&q=85"
-      },
-      {
-        name: "雨後靜謐咖啡館",
-        url: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=2000&q=85"
-      },
-      {
-        name: "古典圖書館長廊",
-        url: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=2000&q=85"
-      },
-      {
-        name: "薄霧山林小屋",
-        url: "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?auto=format&fit=crop&w=2000&q=85"
-      },
-      {
-        name: "東京黃昏街景",
-        url: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=2000&q=85"
-      },
-      {
-        name: "海邊日落微風",
-        url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=85"
-      },
-      {
-        name: "深夜都市霓虹",
-        url: "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=2000&q=85"
-      }
+    const backgrounds = [
+      { name: "瑞士阿爾卑斯雪山湖泊", url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2200&q=90" },
+      { name: "京都嵐山晨間竹林", url: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=2200&q=90" },
+      { name: "挪威峽灣木屋", url: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=2200&q=90" },
+      { name: "加州海岸日落公路", url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2200&q=90" },
+      { name: "古典歐洲圖書館", url: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=2200&q=90" },
+      { name: "冰島極光夜空", url: "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=2200&q=90" },
+      { name: "東京涉谷雨夜街頭", url: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=2200&q=90" }
     ];
 
-    let currentBgIndex = 0;
-    let bgTimer = null;
-    let isBgPlaying = true;
+    let bgIdx = 0;
+    let bgInterval = null;
+    let bgPlaying = true;
 
-    function initBackgrounds() {
-      const container = document.getElementById("bgSlideshow");
-      realisticBackgrounds.forEach((bg, idx) => {
+    function initBg() {
+      const box = document.getElementById("bgSlideshow");
+      backgrounds.forEach((b, i) => {
         const div = document.createElement("div");
-        div.className = "bg-slide" + (idx === 0 ? " active" : "");
-        div.style.backgroundImage = `url('${bg.url}')`;
-        container.appendChild(div);
+        div.className = "bg-slide" + (i === 0 ? " active" : "");
+        div.style.backgroundImage = `url('${b.url}')`;
+        box.appendChild(div);
       });
-      updateBgLabel();
-      startBgTimer();
+      updateBgUI();
+      bgInterval = setInterval(nextBg, 8000);
     }
 
-    function showBg(index) {
+    function showBg(i) {
       const slides = document.querySelectorAll(".bg-slide");
-      slides[currentBgIndex].classList.remove("active");
-      currentBgIndex = (index + realisticBackgrounds.length) % realisticBackgrounds.length;
-      slides[currentBgIndex].classList.add("active");
-      updateBgLabel();
+      slides[bgIdx].classList.remove("active");
+      bgIdx = (i + backgrounds.length) % backgrounds.length;
+      slides[bgIdx].classList.add("active");
+      updateBgUI();
     }
 
-    function updateBgLabel() {
-      const bg = realisticBackgrounds[currentBgIndex];
-      document.getElementById("bgSceneLabel").textContent =
-        `${bg.name} (${currentBgIndex + 1}/${realisticBackgrounds.length})`;
+    function updateBgUI() {
+      document.getElementById("bgLabel").textContent = `${backgrounds[bgIdx].name} (${bgIdx + 1}/${backgrounds.length})`;
     }
 
-    function nextBg() {
-      showBg(currentBgIndex + 1);
-    }
-
-    function prevBg() {
-      showBg(currentBgIndex - 1);
-    }
-
-    function startBgTimer() {
-      stopBgTimer();
-      bgTimer = setInterval(nextBg, 7000); // 每 7 秒自動切換一張擬真背景
-    }
-
-    function stopBgTimer() {
-      if (bgTimer) clearInterval(bgTimer);
-    }
-
+    function nextBg() { showBg(bgIdx + 1); }
+    function prevBg() { showBg(bgIdx - 1); }
     function toggleBgPlay() {
-      isBgPlaying = !isBgPlaying;
-      document.getElementById("playPauseBtn").textContent = isBgPlaying ? "⏸" : "▶";
-      if (isBgPlaying) startBgTimer();
-      else stopBgTimer();
+      bgPlaying = !bgPlaying;
+      document.getElementById("playBtn").textContent = bgPlaying ? "⏸" : "▶";
+      if (bgPlaying) bgInterval = setInterval(nextBg, 8000);
+      else clearInterval(bgInterval);
     }
 
     // ==========================================
-    // 2. GitHub PDF 自動讀取與純單字解析 (無句子)
+    // 2. 智慧讀取 GitHub 上的 vocabulary.pdf（自動抓單字、過濾句子）
     // ==========================================
-    const PDF_FILENAME = "./vocabulary.pdf"; // 上傳到 GitHub 同目錄的 PDF 檔名
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    // 預設範例單字（當 GitHub 上尚未上傳 vocabulary.pdf 時顯示）
-    let vocabularyList = [
-      { word: "authentic", phonetic: "/ɔːˈθentɪk/", pos: "adj.", meaning: "真實的；道地的" },
-      { word: "resilience", phonetic: "/rɪˈzɪliəns/", pos: "n.", meaning: "韌性；恢復力" },
-      { word: "contemplate", phonetic: "/ˈkɑːntəmpleɪt/", pos: "v.", meaning: "深思；凝視" },
-      { word: "serene", phonetic: "/səˈriːn/", pos: "adj.", meaning: "平靜的；安詳的" },
-      { word: "inevitable", phonetic: "/ɪnˈevɪtəbl/", pos: "adj.", meaning: "不可避免的" },
-      { word: "perspective", phonetic: "/pərˈspektɪv/", pos: "n.", meaning: "觀點；視角" }
-    ];
+    let pagesVocab = []; // 每一頁解析出的單字陣列
+    let activeWords = []; // 目前選取範圍的單字池
+    let wordQueue = [];
+    let currentWordObj = null;
+    let charIndex = 0;
 
-    async function loadPdfFromUrl(url) {
-      const banner = document.getElementById("statusBanner");
+    // 打字設定與統計
+    let autoSpeak = true;
+    let showMeaning = true;
+    let isShuffle = true;
+    let completedWords = 0;
+    let totalKeystrokes = 0;
+    let correctKeystrokes = 0;
+    let startTime = null;
+
+    async function loadPdf(url) {
+      const statusEl = document.getElementById("pdfStatusText");
       try {
-        const loadingTask = pdfjsLib.getDocument(url);
-        const pdf = await loadingTask.promise;
-        let fullText = "";
+        const pdf = await pdfjsLib.getDocument(url).promise;
+        pagesVocab = [];
+        let totalCount = 0;
 
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
           const content = await page.getTextContent();
-          const lines = groupTextItemsByLine(content.items);
-          fullText += lines.join("\n") + "\n";
+          const lines = extractLines(content.items);
+          const wordsOnPage = parseWordsFromLines(lines);
+          pagesVocab.push(wordsOnPage);
+          totalCount += wordsOnPage.length;
         }
 
-        const parsed = parseVocabularyText(fullText);
-        if (parsed.length > 0) {
-          vocabularyList = parsed;
-          banner.innerHTML = `✅ 已成功從 <strong>${url}</strong> 載入 <strong>${parsed.length}</strong> 個單字（已過濾例句）`;
+        if (totalCount > 0) {
+          statusEl.textContent = `📚 已載入 vocabulary.pdf（共 ${pdf.numPages} 頁 / ${totalCount} 個單字）`;
+          buildPageSelector(pdf.numPages);
+          setActiveRange("all");
         } else {
-          banner.innerHTML = `📄 已偵測到 PDF，但未自動辨識出標準「英文 + 中文」格式，可點擊上方「檢視原始 PDF」直接閱讀。`;
+          statusEl.textContent = `⚠️ PDF 內未偵測到可讀取文字（可能為掃描圖片檔），目前使用內建單字庫`;
+          useFallbackWords();
         }
-        renderWords(vocabularyList);
-      } catch (err) {
-        banner.innerHTML = `💡 尚未在 GitHub 同目錄找到 <strong>vocabulary.pdf</strong>（目前顯示預覽單字，上傳後重新整理即可自動同步）`;
-        renderWords(vocabularyList);
+      } catch (e) {
+        statusEl.textContent = `💡 未偵測到 vocabulary.pdf，目前使用內建單字庫`;
+        useFallbackWords();
       }
     }
 
-    // 將 PDF 碎裂文字依 Y 座標還原成每一行
-    function groupTextItemsByLine(items) {
-      const rows = {};
+    function extractLines(items) {
+      const map = {};
       items.forEach(item => {
-        const y = Math.round(item.transform[5] / 5) * 5;
-        if (!rows[y]) rows[y] = [];
-        rows[y].push({ x: item.transform[4], str: item.str });
+        const y = Math.round(item.transform[5] / 6) * 6;
+        if (!map[y]) map[y] = [];
+        map[y].push({ x: item.transform[4], str: item.str });
       });
-      return Object.keys(rows)
+      return Object.keys(map)
         .sort((a, b) => b - a)
-        .map(y =>
-          rows[y]
-            .sort((a, b) => a.x - b.x)
-            .map(i => i.str)
-            .join(" ")
-            .trim()
-        )
+        .map(y => map[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" ").trim())
         .filter(Boolean);
     }
 
-    // 解析每一行，只抓取「英文單字 + 詞性 + 中文意思」，自動忽略長句
-    function parseVocabularyText(text) {
-      const lines = text.split("\n");
-      const results = [];
+    // 寬容解析：抓取英文單字與同行中文，自動排除長句與頁碼雜訊
+    function parseWordsFromLines(lines) {
+      const list = [];
+      const seen = new Set();
 
-      // 匹配格式範例: "abandon (v.) 放棄" 或 "abandon /əˈbændən/ v. 放棄" 或 "abandon - 放棄"
-      const regex = /^([a-zA-Z\-']{2,30})\s*(?:(\/[^\/]+\/|\[[^\]]+\]))?\s*(?:[\(\[]?([a-z]{1,4}\.)[\)\]]?)?\s*[-–—:：]?\s*([\u4e00-\u9fa5；、，（）\w\s]{1,25})$/;
+      for (const raw of lines) {
+        // 移除開頭編號，如 "1." 或 "(12)"
+        const line = raw.replace(/^[\(\[]?\d+[\.\)\]]?\s*/, "").trim();
 
-      for (let line of lines) {
-        line = line.replace(/^\d+[\.\)]\s*/, "").trim();
-        // 排除過長的句子
-        if (line.split(" ").length > 8) continue;
+        // 若英文單字超過 4 個，視為例句直接跳過！
+        const engWords = line.match(/[a-zA-Z]+/g) || [];
+        if (engWords.length === 0 || engWords.length > 4) continue;
 
-        const match = line.match(regex);
-        if (match && /[\u4e00-\u9fa5]/.test(match[4])) {
-          results.push({
-            word: match[1].trim(),
-            phonetic: match[2] ? match[2].trim() : "",
-            pos: match[3] ? match[3].trim() : "",
-            meaning: match[4].trim()
+        // 抓出主要英文單字（長度 2~24 的英文字母）
+        const wordMatch = line.match(/\b([a-zA-Z]{2,24}(?:-[a-zA-Z]{2,15})?)\b/);
+        if (!wordMatch) continue;
+        const word = wordMatch[1];
+
+        // 過濾常見詞性縮寫本身被當成單字
+        if (["adj", "adv", "prep", "conj", "pron", "aux", "vt", "vi"].includes(word.toLowerCase())) continue;
+
+        // 抓出同行中文解釋（包含詞性標記）
+        const rest = line.slice(line.indexOf(word) + word.length).trim();
+        const cleanMeaning = rest
+          .replace(/\/[^\/]+\/|\[[^\]]+\]/g, "") // 去掉音標讓畫面更乾淨
+          .replace(/^[-–—:：\s]+/, "")
+          .trim();
+
+        const key = word.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push({
+            word: word,
+            meaning: cleanMeaning || "（無中文釋義）"
           });
         }
       }
-      return results;
+      return list;
     }
 
-    // 支援本機選擇 PDF 預覽測試
-    document.getElementById("localPdfInput").addEventListener("change", function (e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const fileUrl = URL.createObjectURL(file);
-      document.getElementById("pdfIframe").src = fileUrl;
-      document.getElementById("downloadPdfBtn").href = fileUrl;
-      document.getElementById("downloadPdfBtn").download = file.name;
-      loadPdfFromUrl(fileUrl);
-    });
+    function buildPageSelector(numPages) {
+      const sel = document.getElementById("pageRangeSelect");
+      sel.innerHTML = `<option value="all">全部頁面 (${numPages} 頁)</option>`;
+      const step = 5;
+      for (let i = 0; i < numPages; i += step) {
+        const end = Math.min(i + step, numPages);
+        const opt = document.createElement("option");
+        opt.value = `${i}-${end}`;
+        opt.textContent = `第 ${i + 1} ~ ${end} 頁`;
+        sel.appendChild(opt);
+      }
+      sel.style.display = "inline-block";
+    }
+
+    function changePageRange() {
+      setActiveRange(document.getElementById("pageRangeSelect").value);
+    }
+
+    function setActiveRange(val) {
+      if (val === "all") {
+        activeWords = pagesVocab.flat();
+      } else {
+        const [start, end] = val.split("-").map(Number);
+        activeWords = pagesVocab.slice(start, end).flat();
+      }
+      if (activeWords.length === 0) activeWords = pagesVocab.flat();
+      refillQueue();
+      nextWord();
+    }
+
+    function useFallbackWords() {
+      activeWords = [
+        { word: "authentic", meaning: "adj. 真實的；道地的" },
+        { word: "resilience", meaning: "n. 韌性；恢復力" },
+        { word: "contemplate", meaning: "v. 深思；凝視" },
+        { word: "inevitable", meaning: "adj. 不可避免的" },
+        { word: "perspective", meaning: "n. 觀點；視角" },
+        { word: "accomplish", meaning: "v. 完成；實現" }
+      ];
+      refillQueue();
+      nextWord();
+    }
 
     // ==========================================
-    // 3. 渲染單字卡片與發音功能
+    // 3. 單字打字練習引擎
     // ==========================================
-    function renderWords(list) {
-      const grid = document.getElementById("vocabGrid");
-      grid.innerHTML = "";
-
-      list.forEach(item => {
-        const card = document.createElement("div");
-        card.className = "vocab-card";
-        card.innerHTML = `
-          <div>
-            <div class="word-header">
-              <div class="word-title">${escapeHtml(item.word)}</div>
-              <button class="speak-btn" onclick="speakWord('${escapeHtml(item.word)}')" title="聆聽發音">🔊</button>
-            </div>
-            ${item.phonetic ? `<div class="phonetic">${escapeHtml(item.phonetic)}</div>` : ""}
-          </div>
-          <div class="meaning-row">
-            ${item.pos ? `<span class="pos-tag">${escapeHtml(item.pos)}</span>` : ""}
-            <span class="meaning-text">${escapeHtml(item.meaning)}</span>
-          </div>
-        `;
-        grid.appendChild(card);
-      });
-    }
-
-    function filterWords() {
-      const q = document.getElementById("searchInput").value.toLowerCase().trim();
-      const filtered = vocabularyList.filter(
-        item =>
-          item.word.toLowerCase().includes(q) ||
-          item.meaning.toLowerCase().includes(q)
-      );
-      renderWords(filtered);
-    }
-
-    function speakWord(word) {
-      if (!("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(word);
-      utterance.lang = "en-US";
-      utterance.rate = 0.92;
-      window.speechSynthesis.speak(utterance);
-    }
-
-    function togglePdfViewer() {
-      const section = document.getElementById("pdfViewerSection");
-      section.classList.toggle("open");
-      if (section.classList.contains("open")) {
-        section.scrollIntoView({ behavior: "smooth" });
+    function refillQueue() {
+      wordQueue = [...activeWords];
+      if (isShuffle) {
+        for (let i = wordQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [wordQueue[i], wordQueue[j]] = [wordQueue[j], wordQueue[i]];
+        }
       }
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    function nextWord() {
+      if (wordQueue.length === 0) refillQueue();
+      currentWordObj = wordQueue.shift();
+      charIndex = 0;
+      renderCurrentWord();
+      if (autoSpeak) speak(currentWordObj.word);
     }
 
-    // 初始化
-    initBackgrounds();
-    loadPdfFromUrl(PDF_FILENAME);
+    function renderCurrentWord() {
+      const display = document.getElementById("wordDisplay");
+      display.innerHTML = "";
+      [...currentWordObj.word].forEach((ch, idx) => {
+        const span = document.createElement("span");
+        span.className = "char" + (idx === 0 ? " current" : "");
+        span.textContent = ch;
+        display.appendChild(span);
+      });
+
+      const meaningBox = document.getElementById("meaningBox");
+      meaningBox.textContent = currentWordObj.meaning;
+      meaningBox.classList.toggle("hidden-text", !showMeaning);
+
+      const nextObj = wordQueue[0];
+      document.getElementById("nextPreview").textContent = nextObj ? `Next: ${nextObj.word}` : "";
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (!currentWordObj) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === "Tab") {
+        e.preventDefault();
+        speak(currentWordObj.word);
+        return;
+      }
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        nextWord();
+        return;
+      }
+
+      if (e.key.length !== 1) return;
+      if (!startTime) startTime = Date.now();
+
+      const targetChar = currentWordObj.word[charIndex];
+      const spans = document.querySelectorAll("#wordDisplay .char");
+      totalKeystrokes++;
+
+      if (e.key === targetChar) {
+        correctKeystrokes++;
+        spans[charIndex].classList.remove("current", "wrong");
+        spans[charIndex].classList.add("correct");
+        charIndex++;
+
+        if (charIndex >= currentWordObj.word.length) {
+          completedWords++;
+          updateStats();
+          setTimeout(nextWord, 140);
+        } else {
+          spans[charIndex].classList.add("current");
+        }
+      } else {
+        spans[charIndex].classList.add("wrong");
+        const box = document.getElementById("typingBox");
+        box.classList.remove("shake");
+        void box.offsetWidth;
+        box.classList.add("shake");
+      }
+      updateStats();
+    });
+
+    function updateStats() {
+      document.getElementById("countStat").textContent = completedWords;
+      const acc = totalKeystrokes === 0 ? 100 : Math.round((correctKeystrokes / totalKeystrokes) * 100);
+      document.getElementById("accStat").textContent = acc + "%";
+
+      if (startTime) {
+        const mins = (Date.now() - startTime) / 60000;
+        const wpm = mins > 0.02 ? Math.round((correctKeystrokes / 5) / mins) : 0;
+        document.getElementById("wpmStat").textContent = wpm;
+      }
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.rate = 0.95;
+      window.speechSynthesis.speak(u);
+    }
+
+    function toggleAutoSpeak(e) {
+      e.stopPropagation();
+      autoSpeak = !autoSpeak;
+      const btn = document.getElementById("soundToggleBtn");
+      btn.textContent = autoSpeak ? "🔊 自動發音：開" : "🔇 自動發音：關";
+      btn.classList.toggle("active", autoSpeak);
+    }
+
+    function toggleMeaning(e) {
+      e.stopPropagation();
+      showMeaning = !showMeaning;
+      const btn = document.getElementById("meaningToggleBtn");
+      btn.textContent = showMeaning ? "👁️ 中文提示：顯示" : "🙈 中文提示：隱藏";
+      btn.classList.toggle("active", showMeaning);
+      document.getElementById("meaningBox").classList.toggle("hidden-text", !showMeaning);
+    }
+
+    function toggleShuffle(e) {
+      e.stopPropagation();
+      isShuffle = !isShuffle;
+      const btn = document.getElementById("shuffleToggleBtn");
+      btn.textContent = isShuffle ? "🔀 隨機出題：開" : "➡️ 照頁碼順序";
+      btn.classList.toggle("active", isShuffle);
+      refillQueue();
+      nextWord();
+    }
+
+    function focusTyping() {
+      document.getElementById("hiddenInput").focus();
+    }
+
+    document.getElementById("localPdfInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) loadPdf(URL.createObjectURL(file));
+    });
+
+    // 啟動
+    initBg();
+    loadPdf("./vocabulary.pdf");
   </script>
 </body>
 </html>
