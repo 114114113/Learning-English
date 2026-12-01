@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>單字拼寫記憶庫</title>
+  <title>單字拼寫記憶庫 (Level 1 - 6)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
@@ -34,7 +34,6 @@
       flex-direction: column;
     }
 
-    /* 頂部統計與模式切換 */
     header {
       display: flex;
       justify-content: space-between;
@@ -79,9 +78,7 @@
       gap: 0.4rem;
     }
 
-    .btn:hover {
-      background: var(--surface-hover);
-    }
+    .btn:hover { background: var(--surface-hover); }
 
     .btn.active {
       background: rgba(56, 189, 248, 0.18);
@@ -95,15 +92,12 @@
       color: var(--warn);
     }
 
-    .btn-warn:hover {
-      background: rgba(251, 191, 36, 0.15);
-    }
+    .btn-warn:hover { background: rgba(251, 191, 36, 0.15); }
 
-    /* 主版面：左側打字區 + 右側複習區 */
     .workspace {
       flex: 1;
       display: grid;
-      grid-template-columns: 1fr 320px;
+      grid-template-columns: 1fr 330px;
       gap: 1.5rem;
       max-width: 1200px;
       width: 100%;
@@ -112,12 +106,9 @@
     }
 
     @media (max-width: 900px) {
-      .workspace {
-        grid-template-columns: 1fr;
-      }
+      .workspace { grid-template-columns: 1fr; }
     }
 
-    /* 打字練習卡片 */
     .practice-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -131,9 +122,7 @@
       position: relative;
     }
 
-    .practice-card.shake {
-      animation: shake 0.25s ease-in-out;
-    }
+    .practice-card.shake { animation: shake 0.25s ease-in-out; }
 
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
@@ -141,13 +130,14 @@
       75% { transform: translateX(7px); }
     }
 
+    /* 級別與頁碼選擇列 */
     .source-bar {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.65rem;
       font-size: 0.85rem;
       color: var(--muted);
-      margin-bottom: 2rem;
+      margin-bottom: 1.8rem;
       flex-wrap: wrap;
       justify-content: center;
     }
@@ -156,17 +146,29 @@
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 0.35rem 0.7rem;
+      padding: 0.4rem 0.75rem;
       border-radius: 8px;
-      font-size: 0.85rem;
+      font-size: 0.88rem;
       outline: none;
       cursor: pointer;
     }
 
-    /* 題目：中文意思 + 讀英文按鈕 */
-    .prompt-section {
-      margin-bottom: 2rem;
+    select#levelSelect {
+      border-color: var(--accent);
+      color: #7dd3fc;
+      font-weight: 600;
     }
+
+    .dict-badge {
+      font-size: 0.78rem;
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.15);
+      color: var(--correct);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+
+    .prompt-section { margin-bottom: 1.8rem; width: 100%; }
 
     .meaning-label {
       font-size: 0.8rem;
@@ -176,11 +178,20 @@
     }
 
     .chinese-meaning {
-      font-size: clamp(1.7rem, 4vw, 2.5rem);
+      font-size: clamp(1.5rem, 3.5vw, 2.2rem);
       font-weight: 700;
       color: #fff;
-      margin-bottom: 1rem;
-      min-height: 3rem;
+      margin-bottom: 1.1rem;
+      min-height: 3.2rem;
+      line-height: 1.4;
+      cursor: pointer;
+      padding: 0.3rem 0.8rem;
+      border-radius: 10px;
+      transition: background 0.15s;
+    }
+
+    .chinese-meaning:hover {
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .audio-row {
@@ -205,10 +216,7 @@
       transition: transform 0.12s, background 0.15s;
     }
 
-    .speak-btn:hover {
-      background: #7dd3fc;
-      transform: scale(1.03);
-    }
+    .speak-btn:hover { background: #7dd3fc; transform: scale(1.03); }
 
     .hint-btn {
       background: rgba(251, 191, 36, 0.14);
@@ -222,17 +230,14 @@
       transition: background 0.15s;
     }
 
-    .hint-btn:hover {
-      background: rgba(251, 191, 36, 0.25);
-    }
+    .hint-btn:hover { background: rgba(251, 191, 36, 0.25); }
 
-    /* 拼字顯示區 */
     .word-slots {
       font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
-      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-size: clamp(2rem, 5vw, 3.3rem);
       font-weight: 700;
       letter-spacing: 6px;
-      margin: 1rem 0 1.5rem;
+      margin: 1rem 0 1.4rem;
       min-height: 4.5rem;
       display: flex;
       justify-content: center;
@@ -251,7 +256,7 @@
     }
 
     .char.hinted {
-      color: rgba(251, 191, 36, 0.65);
+      color: rgba(251, 191, 36, 0.75);
       border-bottom-color: var(--warn);
     }
 
@@ -265,19 +270,17 @@
       border-bottom-color: var(--wrong);
     }
 
-    .char.current {
-      border-bottom-color: var(--accent);
-    }
+    .char.current { border-bottom-color: var(--accent); }
 
     .review-notice {
       font-size: 0.85rem;
       color: var(--warn);
       min-height: 1.3rem;
-      margin-bottom: 0.8rem;
+      margin-bottom: 0.6rem;
     }
 
     .shortcuts {
-      margin-top: 1.2rem;
+      margin-top: 1rem;
       font-size: 0.8rem;
       color: var(--muted);
     }
@@ -296,7 +299,7 @@
       pointer-events: none;
     }
 
-    /* 右側：複習區面板 */
+    /* 右側複習區 */
     .review-panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -365,26 +368,11 @@
       gap: 0.5rem;
     }
 
-    .review-word-info {
-      text-align: left;
-    }
+    .review-word-info { text-align: left; }
+    .review-word-info .en { font-weight: 700; font-size: 0.98rem; color: #fff; }
+    .review-word-info .zh { font-size: 0.82rem; color: var(--muted); margin-top: 0.15rem; }
 
-    .review-word-info .en {
-      font-weight: 700;
-      font-size: 0.98rem;
-      color: #fff;
-    }
-
-    .review-word-info .zh {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 0.15rem;
-    }
-
-    .review-item-btns {
-      display: flex;
-      gap: 0.3rem;
-    }
+    .review-item-btns { display: flex; gap: 0.3rem; }
 
     .icon-btn {
       background: transparent;
@@ -396,10 +384,7 @@
       font-size: 0.9rem;
     }
 
-    .icon-btn:hover {
-      background: var(--surface-hover);
-      color: #fff;
-    }
+    .icon-btn:hover { background: var(--surface-hover); color: #fff; }
 
     .empty-review {
       text-align: center;
@@ -420,27 +405,37 @@
     </div>
 
     <div class="mode-tabs" onclick="event.stopPropagation()">
-      <button class="btn active" id="modeAllBtn" onclick="switchMode('all')">📚 全部題庫</button>
+      <button class="btn active" id="modeAllBtn" onclick="switchMode('all')">📚 當前級別題庫</button>
       <button class="btn" id="modeReviewBtn" onclick="switchMode('review')">📌 只練複習區 (<span id="topReviewCount">0</span>)</button>
       <button class="btn" id="shuffleBtn" onclick="toggleShuffle()">🔀 隨機順序</button>
       <label class="btn" style="cursor:pointer;">
-        📂 換其他 PDF
+        📂 載入本機 PDF
         <input type="file" id="localPdfInput" accept="application/pdf" hidden />
       </label>
     </div>
   </header>
 
   <div class="workspace">
-    <!-- 左側：主要拼字練習區 -->
     <main class="practice-card" id="practiceCard">
       <div class="source-bar" onclick="event.stopPropagation()">
-        <span id="statusText">正在讀取 vocabulary.pdf ...</span>
+        <!-- 級別選擇器：對應你上傳的 level1 ~ level6_vocabulary.pdf -->
+        <select id="levelSelect" onchange="onLevelChange()">
+          <option value="./level1_vocabulary.pdf">Level 1 單字庫</option>
+          <option value="./level2_vocabulary.pdf">Level 2 單字庫</option>
+          <option value="./level3_vocabulary.pdf">Level 3 單字庫</option>
+          <option value="./level4_vocabulary.pdf">Level 4 單字庫</option>
+          <option value="./level5_vocabulary.pdf">Level 5 單字庫</option>
+          <option value="./level6_vocabulary.pdf">Level 6 單字庫</option>
+        </select>
+
         <select id="pageSelect" onchange="onPageChange()" style="display:none;"></select>
+        <span id="statusText">載入中...</span>
+        <span class="dict-badge" id="dictStatus">詞典載入中...</span>
       </div>
 
       <div class="prompt-section">
-        <div class="meaning-label">中文意思</div>
-        <div class="chinese-meaning" id="chineseMeaning">載入中...</div>
+        <div class="meaning-label">中文意思（點擊文字可自訂修改）</div>
+        <div class="chinese-meaning" id="chineseMeaning" onclick="editCurrentMeaning(event)" title="點擊自訂中文意思">載入中...</div>
 
         <div class="audio-row" onclick="event.stopPropagation()">
           <button class="speak-btn" onclick="speakCurrent()">🔊 讀英文</button>
@@ -450,7 +445,6 @@
 
       <div class="review-notice" id="reviewNotice"></div>
 
-      <!-- 單字底線拼字格 -->
       <div class="word-slots" id="wordSlots"></div>
 
       <input type="text" id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
@@ -460,7 +454,6 @@
       </div>
     </main>
 
-    <!-- 右側：複習區 -->
     <aside class="review-panel" onclick="event.stopPropagation()">
       <div class="review-header">
         <h2>📌 複習區</h2>
@@ -482,32 +475,122 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    // 狀態變數
-    let pagesWords = [];       // 每一頁的純英文單字陣列
-    let pool = [];             // 當前練習題庫
-    let queue = [];            // 排隊出題清單
-    let currentWord = "";      // 當前目標英文單字
-    let currentMeaning = "";   // 當前中文意思
-    let charIdx = 0;           // 目前打到第幾個字母
-    let hintLevel = 0;         // 0=無提示, 1=顯示首尾字母, 2=顯示完整單字
-    let practiceMode = "all";  // 'all' 或 'review'
+    let pagesWords = [];
+    let pool = [];
+    let queue = [];
+    let currentWord = "";
+    let currentMeaning = "";
+    let charIdx = 0;
+    let hintLevel = 0;
+    let practiceMode = "all";
     let isShuffle = true;
 
-    // 統計
     let doneCount = 0;
     let totalKeys = 0;
     let correctKeys = 0;
     let startTime = null;
 
-    // 本地快取：翻譯快取 & 複習區清單
-    const translationCache = JSON.parse(localStorage.getItem("vocab_zh_cache") || "{}");
+    // 離線大詞典 + 本地快取
+    let offlineDict = {};
+    const customCache = JSON.parse(localStorage.getItem("vocab_zh_cache_v2") || "{}");
     let reviewList = JSON.parse(localStorage.getItem("vocab_review_list") || "[]");
 
+    // 載入開源英漢詞庫
+    async function initOfflineDictionary() {
+      const badge = document.getElementById("dictStatus");
+      const dictSources = [
+        "https://raw.githubusercontent.com/KyleBing/english-vocabulary/master/json/1-初中-顺序.json",
+        "https://raw.githubusercontent.com/KyleBing/english-vocabulary/master/json/2-高中-顺序.json",
+        "https://raw.githubusercontent.com/KyleBing/english-vocabulary/master/json/3-CET4-顺序.json",
+        "https://raw.githubusercontent.com/KyleBing/english-vocabulary/master/json/4-CET6-顺序.json",
+        "https://raw.githubusercontent.com/KyleBing/english-vocabulary/master/json/6-托福-顺序.json"
+      ];
+
+      try {
+        const responses = await Promise.allSettled(dictSources.map(url => fetch(url).then(r => r.json())));
+        let count = 0;
+        responses.forEach(res => {
+          if (res.status === "fulfilled" && Array.isArray(res.value)) {
+            res.value.forEach(entry => {
+              if (entry.word && entry.translations) {
+                const key = entry.word.toLowerCase().trim();
+                const meaningStr = entry.translations
+                  .map(t => (t.type ? `${t.type}. ` : "") + t.translation)
+                  .join("；");
+                if (!offlineDict[key]) {
+                  offlineDict[key] = meaningStr;
+                  count++;
+                }
+              }
+            });
+          }
+        });
+        badge.textContent = count > 0 ? `✅ 離線詞庫就緒 (${count} 字)` : "⚠️ 線上翻譯模式";
+      } catch (e) {
+        badge.textContent = "⚠️ 線上翻譯模式";
+      }
+    }
+
+    function lookupOfflineDict(word) {
+      const w = word.toLowerCase().trim();
+      if (customCache[w]) return customCache[w];
+      if (offlineDict[w]) return offlineDict[w];
+
+      const candidates = [];
+      if (w.endsWith("ies")) candidates.push(w.slice(0, -3) + "y");
+      if (w.endsWith("ied")) candidates.push(w.slice(0, -3) + "y");
+      if (w.endsWith("es")) candidates.push(w.slice(0, -2), w.slice(0, -1));
+      if (w.endsWith("s")) candidates.push(w.slice(0, -1));
+      if (w.endsWith("ed")) candidates.push(w.slice(0, -2), w.slice(0, -1), w.slice(0, -3));
+      if (w.endsWith("ing")) candidates.push(w.slice(0, -3), w.slice(0, -3) + "e", w.slice(0, -4));
+      if (w.endsWith("ly")) candidates.push(w.slice(0, -2));
+
+      for (const c of candidates) {
+        if (offlineDict[c]) return offlineDict[c];
+      }
+      return null;
+    }
+
+    async function getChineseMeaning(word) {
+      const key = word.toLowerCase().trim();
+      const localHit = lookupOfflineDict(key);
+      if (localHit) return localHit;
+
+      try {
+        const res = await fetch(
+          `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(word)}`
+        );
+        const data = await res.json();
+        const translated = data?.[0]?.[0]?.[0];
+        if (translated && translated.toLowerCase() !== key) {
+          customCache[key] = translated;
+          localStorage.setItem("vocab_zh_cache_v2", JSON.stringify(customCache));
+          return translated;
+        }
+      } catch (e) {}
+
+      return "（暫無翻譯，可點擊此處手動輸入中文）";
+    }
+
+    function editCurrentMeaning(e) {
+      e.stopPropagation();
+      if (!currentWord) return;
+      const input = prompt(`請輸入「${currentWord}」的中文意思：`, currentMeaning.startsWith("（") ? "" : currentMeaning);
+      if (input !== null && input.trim() !== "") {
+        currentMeaning = input.trim();
+        customCache[currentWord.toLowerCase()] = currentMeaning;
+        localStorage.setItem("vocab_zh_cache_v2", JSON.stringify(customCache));
+        document.getElementById("chineseMeaning").textContent = currentMeaning;
+      }
+      focusTyping();
+    }
+
     // ==========================================
-    // 1. 讀取 GitHub 上的 vocabulary.pdf（只抓純英文單字）
+    // 讀取指定的 Level PDF 檔案
     // ==========================================
-    async function loadPdf(url) {
+    async function loadPdf(url, labelName = "") {
       const statusEl = document.getElementById("statusText");
+      statusEl.textContent = `正在讀取 ${labelName || url} ...`;
       try {
         const pdf = await pdfjsLib.getDocument(url).promise;
         pagesWords = [];
@@ -522,23 +605,22 @@
         }
 
         if (total > 0) {
-          statusEl.textContent = `已載入 vocabulary.pdf（共 ${pdf.numPages} 頁 / ${total} 個單字）`;
+          statusEl.textContent = `共 ${pdf.numPages} 頁 / ${total} 個單字`;
           buildPageSelect(pdf.numPages);
           selectPageRange("all");
         } else {
-          statusEl.textContent = "PDF 內未偵測到文字，使用內建示範單字";
+          statusEl.textContent = "PDF 內未偵測到文字";
           loadFallback();
         }
       } catch (err) {
-        statusEl.textContent = "未偵測到 vocabulary.pdf，使用內建示範單字";
+        statusEl.textContent = `讀取失敗（請確認檔案是否已部署完成）`;
         loadFallback();
       }
     }
 
-    // 從 PDF 頁面精準提取純英文單字（排除頁碼、單字母、詞性縮寫）
     function extractPureEnglishWords(items) {
       const stopWords = new Set([
-        "adj", "adv", "prep", "conj", "pron", "aux", "vt", "vi", "n", "v", "page", "unit", "lesson"
+        "adj", "adv", "prep", "conj", "pron", "aux", "vt", "vi", "n", "v", "page", "unit", "lesson", "level"
       ]);
       const seen = new Set();
       const result = [];
@@ -559,14 +641,22 @@
     function buildPageSelect(numPages) {
       const sel = document.getElementById("pageSelect");
       sel.innerHTML = `<option value="all">全部頁面 (${numPages} 頁)</option>`;
-      for (let i = 0; i < numPages; i += 5) {
-        const end = Math.min(i + 5, numPages);
+      const step = numPages > 10 ? 5 : 2;
+      for (let i = 0; i < numPages; i += step) {
+        const end = Math.min(i + step, numPages);
         const opt = document.createElement("option");
         opt.value = `${i}-${end}`;
         opt.textContent = `第 ${i + 1} ~ ${end} 頁`;
         sel.appendChild(opt);
       }
       sel.style.display = "inline-block";
+    }
+
+    function onLevelChange() {
+      const sel = document.getElementById("levelSelect");
+      localStorage.setItem("selected_vocab_level", sel.value);
+      if (practiceMode !== "all") switchMode("all");
+      loadPdf(sel.value, sel.options[sel.selectedIndex].text);
     }
 
     function onPageChange() {
@@ -593,31 +683,7 @@
     }
 
     // ==========================================
-    // 2. 自動查詢英文單字的繁體中文意思
-    // ==========================================
-    async function fetchChineseMeaning(word) {
-      const key = word.toLowerCase();
-      if (translationCache[key]) return translationCache[key];
-
-      try {
-        const res = await fetch(
-          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-TW`
-        );
-        const data = await res.json();
-        let zh = data?.responseData?.translatedText || "";
-        // 清理多餘標點並儲存快取
-        zh = zh.replace(/[。.!！]+$/, "").trim();
-        if (zh && zh.toLowerCase() !== key) {
-          translationCache[key] = zh;
-          localStorage.setItem("vocab_zh_cache", JSON.stringify(translationCache));
-          return zh;
-        }
-      } catch (e) {}
-      return "（請按「🔊 讀英文」聽發音拼字）";
-    }
-
-    // ==========================================
-    // 3. 出題、中文提示、讀英文與拼字判斷
+    // 出題與拼字邏輯
     // ==========================================
     function refillQueue() {
       const source = practiceMode === "review" ? reviewList.map(r => r.word) : pool;
@@ -632,7 +698,7 @@
 
     async function nextQuestion() {
       if (practiceMode === "review" && reviewList.length === 0) {
-        alert("複習區目前沒有單字，已切換回全部題庫！");
+        alert("複習區目前沒有單字，已切換回當前級別題庫！");
         switchMode("all");
         return;
       }
@@ -643,23 +709,15 @@
       hintLevel = 0;
       document.getElementById("reviewNotice").textContent = "";
 
-      // 先顯示底線格數與載入中
       renderWordSlots();
-      document.getElementById("chineseMeaning").textContent = "查詢中文意思中...";
-
-      // 自動朗讀一次英文
       speakCurrent();
 
-      // 查詢並顯示中文意思
       const targetWord = currentWord;
-      const zh = await fetchChineseMeaning(targetWord);
+      const zh = await getChineseMeaning(targetWord);
       if (currentWord === targetWord) {
         currentMeaning = zh;
         document.getElementById("chineseMeaning").textContent = zh;
       }
-
-      // 預先抓取下一題的中文翻譯（讓下一題秒顯示）
-      if (queue[0]) fetchChineseMeaning(queue[0]);
     }
 
     function renderWordSlots() {
@@ -677,7 +735,6 @@
         } else {
           if (idx === charIdx) span.classList.add("current");
 
-          // 根據提示等級決定是否顯示未打出的字母
           if (hintLevel === 1 && (idx === 0 || idx === len - 1)) {
             span.textContent = ch;
             span.classList.add("hinted");
@@ -692,7 +749,6 @@
       });
     }
 
-    // 按「💡 提示」：顯示字母並自動加入複習區
     function triggerHint() {
       if (!currentWord) return;
       hintLevel = Math.min(hintLevel + 1, 2);
@@ -715,7 +771,6 @@
       focusTyping();
     }
 
-    // 鍵盤打字監聽
     document.addEventListener("keydown", (e) => {
       if (!currentWord) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -779,14 +834,14 @@
     }
 
     // ==========================================
-    // 4. 複習區管理（自動儲存）
+    // 複習區管理
     // ==========================================
     function addToReview(word, meaning) {
       const exists = reviewList.some(item => item.word.toLowerCase() === word.toLowerCase());
       if (!exists) {
         reviewList.unshift({
           word: word,
-          meaning: meaning || translationCache[word.toLowerCase()] || ""
+          meaning: meaning && !meaning.startsWith("（") ? meaning : (lookupOfflineDict(word) || "")
         });
         saveReviewList();
         renderReviewList();
@@ -874,12 +929,19 @@
 
     document.getElementById("localPdfInput").addEventListener("change", (e) => {
       const file = e.target.files[0];
-      if (file) loadPdf(URL.createObjectURL(file));
+      if (file) loadPdf(URL.createObjectURL(file), file.name);
     });
 
-    // 初始化
-    renderReviewList();
-    loadPdf("./vocabulary.pdf");
+    // 啟動：記住上次選的 Level 並載入詞典
+    (async function init() {
+      renderReviewList();
+      const savedLevel = localStorage.getItem("selected_vocab_level");
+      const levelSel = document.getElementById("levelSelect");
+      if (savedLevel) levelSel.value = savedLevel;
+
+      await initOfflineDictionary();
+      await loadPdf(levelSel.value, levelSel.options[levelSel.selectedIndex].text);
+    })();
   </script>
 </body>
 </html>
